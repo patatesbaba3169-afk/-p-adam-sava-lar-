@@ -1,0 +1,3438 @@
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Elementel Çöp Adam: Efsanevi 1000 Aşama</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #030712;
+            font-family: 'Inter', sans-serif;
+            color: #f8fafc;
+        }
+        .font-display {
+            font-family: 'Orbitron', sans-serif;
+        }
+        #game-root {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            transform-origin: center center;
+        }
+        #game-root.force-landscape {
+            width: 100vh;
+            height: 100vw;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(90deg);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .scrollable-panel {
+            touch-action: pan-y;
+            -webkit-overflow-scrolling: touch;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.7);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.65);
+            border-radius: 999px;
+        }
+        .game-btn {
+            transition: transform 0.08s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        }
+        .game-btn:active, .game-btn.pressed {
+            transform: scale(0.91);
+            filter: brightness(1.25);
+        }
+        @keyframes pulseFinisher {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 18px rgba(239, 68, 68, 0.9), 0 0 34px rgba(250, 204, 21, 0.8);
+            }
+            50% {
+                transform: scale(1.09);
+                box-shadow: 0 0 32px rgba(239, 68, 68, 1), 0 0 54px rgba(250, 204, 21, 1);
+            }
+        }
+        .finisher-glow {
+            animation: pulseFinisher 0.72s infinite;
+        }
+        @keyframes glowCampaign {
+            0%, 100% { box-shadow: 0 0 14px rgba(56, 189, 248, 0.4); }
+            50% { box-shadow: 0 0 28px rgba(56, 189, 248, 0.85); }
+        }
+        .glow-pulse {
+            animation: glowCampaign 2.2s infinite;
+        }
+        .cinema-bar {
+            transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+    </style>
+</head>
+<body>
+<div id="game-root">
+    <!-- Ana Oyun Canvas'ı -->
+    <canvas id="gameCanvas" class="absolute inset-0 z-0"></canvas>
+
+    <!-- Dikey Ekran Uyarısı (Sadece telefon dikey tutulduğunda ince üst şerit olarak belirir, oyunu engellemez) -->
+    <div id="portrait-hint" class="hidden portrait:flex fixed top-1 left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full bg-indigo-950/90 border border-indigo-400/70 text-[10px] font-bold text-indigo-200 items-center gap-1.5 shadow-lg pointer-events-auto">
+        <span>📱 Daha iyi deneyim için telefonu yan çevir veya</span>
+        <button onclick="toggleLandscapeOrientation()" class="underline text-amber-300 font-extrabold">Yatay Yap</button>
+    </div>
+
+    <!-- Sinematik Son Vuruş Şeritleri & Başlığı -->
+    <div id="cinema-top" class="cinema-bar fixed top-0 left-0 right-0 h-0 bg-black z-30 pointer-events-none flex items-center justify-center overflow-hidden">
+        <span id="cinema-banner" class="font-display font-black tracking-[0.2em] text-amber-400 text-xs sm:text-base uppercase drop-shadow">⚡ SİNEMATİK SON VURUŞ ⚡</span>
+    </div>
+    <div id="cinema-bottom" class="cinema-bar fixed bottom-0 left-0 right-0 h-0 bg-black z-30 pointer-events-none flex items-center justify-center overflow-hidden">
+        <span id="cinema-sub" class="font-display font-bold tracking-widest text-rose-400 text-[11px] sm:text-sm uppercase">MUTLAK BİTİRİCİ TEKNİK</span>
+    </div>
+
+    <!-- Bildirim Toast Kutusu -->
+    <div id="toast-container" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-1.5"></div>
+
+    <!-- ==================== 1. ANA MENÜ ==================== -->
+    <div id="main-menu" class="absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4">
+        
+        <!-- ÜST BAR: Sol Üst (Oyundan Çık + Ayarlar + Yatay Ekran) | Sağ Üst (Bölüm Göstergesi + Para) -->
+        <div class="flex items-start justify-between w-full gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+                <button onclick="openExitConfirmModal()" class="game-btn flex items-center gap-1 px-2.5 py-2 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-500/60 text-rose-200 font-bold text-xs shadow-lg backdrop-blur-md">
+                    <span>🚪</span>
+                    <span>Oyundan Çık</span>
+                </button>
+
+                <button onclick="openSettingsModal()" class="game-btn flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600/70 text-slate-100 font-bold text-xs shadow-lg backdrop-blur-md">
+                    <span>⚙️</span>
+                    <span>Ayarlar</span>
+                </button>
+
+                <button onclick="toggleLandscapeOrientation()" class="game-btn flex items-center gap-1 px-2.5 py-2 rounded-xl bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-400/60 text-indigo-200 font-bold text-xs shadow-lg backdrop-blur-md">
+                    <span>📱</span>
+                    <span>Yatay Ekran</span>
+                </button>
+            </div>
+
+            <div class="hidden lg:flex flex-col items-center text-center">
+                <h1 class="font-display text-2xl font-black tracking-wider bg-gradient-to-r from-sky-400 via-purple-300 to-amber-300 bg-clip-text text-transparent">
+                    ELEMENTEL ÇÖP ADAM
+                </h1>
+                <span class="text-[10px] uppercase tracking-[0.25em] text-slate-400 font-bold">258 Element • 1000 Aşama • Sinematik Son Vuruş</span>
+            </div>
+
+            <!-- Sağ Üst: Kaçıncı Bölümde Olduğumuzu Gösteren Gösterge & Para -->
+            <div class="flex flex-col items-end gap-1 pointer-events-auto">
+                <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-900/95 border border-indigo-500/70 shadow-lg backdrop-blur-md">
+                    <span class="text-[11px] text-indigo-300 font-bold">BÖLÜM:</span>
+                    <span id="menu-stage-indicator" class="font-display font-extrabold text-xs sm:text-sm text-white">1 / 1000</span>
+                </div>
+                <div class="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-950/95 border border-amber-500/70 shadow-md backdrop-blur-md">
+                    <span>🪙</span>
+                    <span id="menu-coins-display" class="font-display font-bold text-xs text-amber-300">PARA: 250</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ALT BAR: Sol Alt (Kuşanılan Element) | Sağ Alt (Element Dükkanı + Sefer) -->
+        <div class="flex items-end justify-between w-full gap-2">
+            <div class="pointer-events-auto bg-slate-900/88 border border-slate-700/80 backdrop-blur-md rounded-2xl p-2.5 sm:p-3 max-w-[240px] sm:max-w-xs shadow-xl">
+                <div class="text-[9px] uppercase tracking-wider text-slate-400 font-bold mb-0.5">Kuşanılan Element</div>
+                <div class="flex items-center gap-2">
+                    <div id="menu-equipped-icon" class="w-9 h-9 rounded-xl flex items-center justify-center text-lg bg-slate-800 border border-slate-600 shrink-0">👊</div>
+                    <div class="min-w-0">
+                        <div id="menu-equipped-name" class="font-display font-bold text-xs sm:text-sm text-white truncate">Element Yok</div>
+                        <div id="menu-equipped-passive" class="text-[10px] text-slate-300 leading-tight line-clamp-2">1. Yumruk, 2. Tekme, 3. Savunma</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sağ Alt: Element Dükkanı + Sefer Butonu -->
+            <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+                <button onclick="openShopModal()" class="game-btn flex flex-col items-center justify-center px-3.5 py-2.5 sm:px-5 sm:py-3 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-extrabold shadow-xl shadow-orange-600/30 border border-amber-300/70">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-base sm:text-lg">🛒</span>
+                        <span class="font-display text-xs sm:text-sm tracking-wide">ELEMENT DÜKKANI</span>
+                    </div>
+                    <span class="text-[9px] font-bold text-amber-950">258 Element • Kategori & Arama</span>
+                </button>
+
+                <button onclick="openCampaignModal()" class="game-btn glow-pulse flex flex-col items-center justify-center px-5 py-3 sm:px-7 sm:py-3.5 rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 hover:from-sky-400 hover:to-indigo-600 text-white font-black shadow-2xl shadow-blue-600/40 border border-sky-300/70">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-lg sm:text-xl">⚔️</span>
+                        <span class="font-display text-sm sm:text-base tracking-wider">SEFER</span>
+                    </div>
+                    <span class="text-[9px] font-semibold text-sky-100">1000 Aşamalı Harita</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 2. SAVAŞ HUD & DOKUNMATİK KONTROLLER ==================== -->
+    <div id="battle-hud" class="hidden absolute inset-0 z-10 pointer-events-none flex-col justify-between p-2 sm:p-3">
+        
+        <!-- ÜST HUD: Sol Üst (Savaştan Çık -50 Para + Yatay Ekran) | Sağ Üst (1000 Can Barları) -->
+        <div class="flex items-start justify-between w-full gap-2">
+            <div class="flex flex-col gap-1 pointer-events-auto">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="retreatBattle()" class="game-btn flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-950/95 hover:bg-rose-900 border border-rose-500/70 text-rose-100 font-bold text-[10px] sm:text-xs shadow-lg backdrop-blur-md">
+                        <span>🏳️</span>
+                        <span>Savaştan Çık <span class="text-amber-300 font-extrabold">(-50 Para)</span></span>
+                    </button>
+
+                    <button onclick="toggleLandscapeOrientation()" class="game-btn flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-950/95 hover:bg-indigo-900 border border-indigo-400/70 text-indigo-100 font-bold text-[10px] sm:text-xs shadow-lg backdrop-blur-md">
+                        <span>📱</span>
+                        <span>Yatay Ekran</span>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span id="battle-stage-info" class="px-2 py-0.5 rounded-lg bg-slate-950/85 border border-slate-700/80 text-[10px] font-display font-bold text-sky-300">
+                        AŞAMA 1 • KOLAY (+50 PARA)
+                    </span>
+                    <span id="battle-arena-info" class="px-2 py-0.5 rounded-lg bg-slate-950/85 border border-emerald-500/40 text-[10px] font-bold text-emerald-300">
+                        🌍 Arena
+                    </span>
+                </div>
+            </div>
+
+            <!-- Sağ Üst: Can Barı Göstergesi (1000 Can) -->
+            <div class="flex items-center gap-2 sm:gap-3 bg-slate-950/88 border border-slate-700/80 p-1.5 sm:p-2 rounded-2xl backdrop-blur-md shadow-xl">
+                <!-- Oyuncu Can Barı (1000 Can) -->
+                <div class="w-32 sm:w-48">
+                    <div class="flex justify-between items-center text-[10px] sm:text-[11px] font-bold mb-0.5">
+                        <span id="player-hud-label" class="text-emerald-400 truncate">SEN:</span>
+                        <span id="player-hp-text" class="font-display text-white">1000 / 1000</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-600 p-0.5">
+                        <div id="player-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 rounded-full transition-all duration-100" style="width: 100%;"></div>
+                    </div>
+                    <div id="player-status-badges" class="flex gap-1 mt-0.5 min-h-[14px] text-[9px] font-bold flex-wrap"></div>
+                </div>
+
+                <div class="font-display font-black text-[10px] text-slate-500">VS</div>
+
+                <!-- Rakip Can Barı -->
+                <div class="w-32 sm:w-48">
+                    <div class="flex justify-between items-center text-[10px] sm:text-[11px] font-bold mb-0.5">
+                        <span id="enemy-name-text" class="text-rose-400 truncate">RAKİP</span>
+                        <span id="enemy-hp-text" class="font-display text-white">500 / 500</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-600 p-0.5">
+                        <div id="enemy-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-orange-500 rounded-full transition-all duration-100" style="width: 100%;"></div>
+                    </div>
+                    <div id="enemy-status-badges" class="flex justify-end gap-1 mt-0.5 min-h-[14px] text-[9px] font-bold flex-wrap"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ALT KONTROLLER: Sol Alt (Geri / İleri) | Sağ Alt (Son Vuruş + Zıpla + 1, 2, 3. Özel Güçler) -->
+        <div id="battle-controls-bar" class="flex items-end justify-between w-full pb-0.5">
+            <!-- Sol Alt: Geri Gitme ve İleri Gitme Butonları -->
+            <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+                <button id="btn-left" class="ctrl-move game-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-900/90 border-2 border-slate-500/80 flex flex-col items-center justify-center shadow-xl backdrop-blur-md">
+                    <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                    <span class="text-[9px] font-extrabold text-slate-300">GERİ GİT</span>
+                </button>
+
+                <button id="btn-right" class="ctrl-move game-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-900/90 border-2 border-slate-500/80 flex flex-col items-center justify-center shadow-xl backdrop-blur-md">
+                    <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
+                    </svg>
+                    <span class="text-[9px] font-extrabold text-slate-300">İLERİ GİT</span>
+                </button>
+            </div>
+
+            <!-- Sağ Alt: Son Vuruş (0-100 HP) + Zıplama + 1, 2, 3. Özel Güçler -->
+            <div class="flex items-end gap-1.5 sm:gap-2 pointer-events-auto">
+                <!-- SON VURUŞ BUTONU (Rakip 1-100 can aralığındayken belirir) -->
+                <button id="btn-finisher" onclick="triggerFinisher(true)" class="hidden finisher-glow game-btn px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-gradient-to-br from-rose-600 via-red-600 to-amber-500 border-2 border-yellow-300 text-white flex flex-col items-center justify-center shadow-2xl">
+                    <span class="text-lg sm:text-xl leading-none">💀</span>
+                    <span class="font-display font-black text-[9px] sm:text-[10px] tracking-wider mt-0.5">SON VURUŞ!</span>
+                </button>
+
+                <button id="btn-jump" class="ctrl-action game-btn px-3 py-2.5 rounded-2xl bg-emerald-950/90 border-2 border-emerald-400/80 flex flex-col items-center justify-center shadow-xl backdrop-blur-md">
+                    <svg class="w-6 h-6 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/>
+                    </svg>
+                    <span class="text-[9px] font-extrabold text-emerald-200">ZIPLA</span>
+                </button>
+
+                <button id="btn-skill-1" onclick="triggerPlayerSkill(0)" class="ctrl-skill game-btn relative overflow-hidden p-1.5 rounded-2xl bg-slate-900/90 border-2 border-sky-400/80 flex flex-col items-center justify-center shadow-xl backdrop-blur-md">
+                    <div id="cd-overlay-1" class="hidden absolute inset-0 bg-slate-950/85 flex items-center justify-center font-display font-bold text-xs text-white">0.0</div>
+                    <span id="skill-icon-1" class="text-lg sm:text-xl leading-none">👊</span>
+                    <span id="skill-name-1" class="text-[8px] sm:text-[9px] font-bold text-center text-white leading-tight mt-1 line-clamp-1">Yumruk</span>
+                    <span class="text-[8px] font-display font-bold text-sky-400">1. Güç</span>
+                </button>
+
+                <button id="btn-skill-2" onclick="triggerPlayerSkill(1)" class="ctrl-skill game-btn relative overflow-hidden p-1.5 rounded-2xl bg-slate-900/90 border-2 border-amber-400/80 flex flex-col items-center justify-center shadow-xl backdrop-blur-md">
+                    <div id="cd-overlay-2" class="hidden absolute inset-0 bg-slate-950/85 flex items-center justify-center font-display font-bold text-xs text-white">0.0</div>
+                    <span id="skill-icon-2" class="text-lg sm:text-xl leading-none">🦶</span>
+                    <span id="skill-name-2" class="text-[8px] sm:text-[9px] font-bold text-center text-white leading-tight mt-1 line-clamp-1">Tekme</span>
+                    <span class="text-[8px] font-display font-bold text-amber-400">2. Güç</span>
+                </button>
+
+                <button id="btn-skill-3" onclick="triggerPlayerSkill(2)" class="ctrl-skill game-btn relative overflow-hidden p-1.5 rounded-2xl bg-slate-900/90 border-2 border-purple-400/80 flex flex-col items-center justify-center shadow-xl backdrop-blur-md">
+                    <div id="cd-overlay-3" class="hidden absolute inset-0 bg-slate-950/85 flex items-center justify-center font-display font-bold text-xs text-white">0.0</div>
+                    <span id="skill-icon-3" class="text-lg sm:text-xl leading-none">🛡️</span>
+                    <span id="skill-name-3" class="text-[8px] sm:text-[9px] font-bold text-center text-white leading-tight mt-1 line-clamp-1">Savunma</span>
+                    <span class="text-[8px] font-display font-bold text-purple-400">3. Güç</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 3. SEFER HARİTASI MODALI (1000 AŞAMA) ==================== -->
+    <div id="campaign-modal" class="hidden fixed inset-0 z-30 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-5xl h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-2.5 bg-slate-950/90 border-b border-slate-800 gap-2 flex-wrap">
+                <div>
+                    <h2 class="font-display text-sm sm:text-lg font-black text-sky-400">🗺️ SEFER HARİTASI (1000 AŞAMA)</h2>
+                    <p class="text-[10px] text-slate-400">
+                        Kolay <span class="text-emerald-400 font-bold">+50</span> • Normal <span class="text-sky-400 font-bold">+100</span> • Zor <span class="text-amber-400 font-bold">+200</span> • Boss / Sağ-Sol Kol <span class="text-rose-400 font-bold">+300 Para</span>
+                    </p>
+                </div>
+
+                <!-- 50'lik Bölüm Blok Seçici (1-50, 51-100 ... 951-1000) -->
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <select id="chapter-select" onchange="renderCampaignMap()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold text-white focus:outline-none"></select>
+                    <button onclick="toggleUnlockAllStages()" id="unlock-all-btn" class="px-2.5 py-1.5 rounded-xl bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/50 text-indigo-200 text-[10px] font-bold">🔓 Tümünü Aç</button>
+                    <button onclick="closeModal('campaign-modal')" class="game-btn w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-bold flex items-center justify-center">✕</button>
+                </div>
+            </div>
+
+            <div id="stages-grid" class="scrollable-panel flex-1 overflow-y-auto p-3 grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 4. ELEMENT DÜKKANI MODALI (258 ELEMENT) ==================== -->
+    <div id="shop-modal" class="hidden fixed inset-0 z-30 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-5xl h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex flex-col gap-2 px-4 py-2.5 bg-slate-950/90 border-b border-slate-800">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-2">
+                        <h2 class="font-display text-sm sm:text-lg font-black text-amber-400">🛒 ELEMENT DÜKKANI (258 ELEMENT)</h2>
+                        <span id="shop-coins-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-display font-bold text-xs">🪙 250 PARA</span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <input id="shop-search" type="text" oninput="renderShop()" placeholder="🔍 Element veya güç ara..." class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-sky-400 w-40 sm:w-56">
+                        <button onclick="closeModal('shop-modal')" class="game-btn w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-bold flex items-center justify-center">✕</button>
+                    </div>
+                </div>
+
+                <!-- Fiyat Kategori Filtreleri -->
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    <button onclick="setShopCategory('all')" id="cat-all" class="px-3 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap">Tümü (258)</button>
+                    <button onclick="setShopCategory('cheap')" id="cat-cheap" class="px-3 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap">Ucuz (0 - 500)</button>
+                    <button onclick="setShopCategory('medium')" id="cat-medium" class="px-3 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap">Orta (501 - 1500)</button>
+                    <button onclick="setShopCategory('expensive')" id="cat-expensive" class="px-3 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap">Pahalı (1501 - 5000)</button>
+                </div>
+            </div>
+
+            <div id="shop-grid" class="scrollable-panel flex-1 overflow-y-auto p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 5. AYARLAR MODALI (7 AYAR) ==================== -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-30 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 bg-slate-950/90 border-b border-slate-800">
+                <h2 class="font-display text-base sm:text-lg font-black text-sky-400">⚙️ GELİŞMİŞ AYARLAR</h2>
+                <button onclick="closeModal('settings-modal')" class="game-btn w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-600 text-white font-bold flex items-center justify-center">✕</button>
+            </div>
+
+            <div class="scrollable-panel p-4 overflow-y-auto space-y-3 text-xs">
+                <!-- 1. Ses Ayarlama -->
+                <div class="bg-slate-950/60 p-3 rounded-2xl border border-slate-800">
+                    <div class="flex justify-between items-center font-bold mb-1.5">
+                        <span class="text-slate-200">1. 🔊 Ses Ayarı</span>
+                        <div class="flex items-center gap-2">
+                            <span id="setting-vol-val" class="text-sky-400 font-display">80%</span>
+                            <button onclick="toggleMute()" id="mute-toggle-btn" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-[10px]">Sessiz: Kapalı</button>
+                        </div>
+                    </div>
+                    <input id="setting-volume" type="range" min="0" max="100" value="80" oninput="updateVolumeSetting()" class="w-full accent-sky-500">
+                </div>
+
+                <!-- 2. Grafikleri Ayarlama -->
+                <div class="bg-slate-950/60 p-3 rounded-2xl border border-slate-800">
+                    <label class="block font-bold text-slate-200 mb-1.5">2. 🖼️ Grafikler</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setSetting('graphics', 'low')" id="set-graphics-low" class="py-1.5 rounded-xl border font-bold">Düşük</button>
+                        <button onclick="setSetting('graphics', 'medium')" id="set-graphics-medium" class="py-1.5 rounded-xl border font-bold">Orta</button>
+                        <button onclick="setSetting('graphics', 'high')" id="set-graphics-high" class="py-1.5 rounded-xl border font-bold">Yüksek</button>
+                    </div>
+                </div>
+
+                <!-- 3. Gerçekçiliği Ayarlama -->
+                <div class="bg-slate-950/60 p-3 rounded-2xl border border-slate-800">
+                    <label class="block font-bold text-slate-200 mb-1.5">3. 💥 Gerçekçilik (Sarsıntı, Darbe & Yavaş Çekim)</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setSetting('realism', 'low')" id="set-realism-low" class="py-1.5 rounded-xl border font-bold">Düşük</button>
+                        <button onclick="setSetting('realism', 'medium')" id="set-realism-medium" class="py-1.5 rounded-xl border font-bold">Orta</button>
+                        <button onclick="setSetting('realism', 'high')" id="set-realism-high" class="py-1.5 rounded-xl border font-bold">Yüksek</button>
+                    </div>
+                </div>
+
+                <!-- 4. Oyun Mekaniği Ayarlama -->
+                <div class="bg-slate-950/60 p-3 rounded-2xl border border-slate-800">
+                    <label class="block font-bold text-slate-200 mb-1.5">4. 🎮 Oyun Mekaniği</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setSetting('mechanics', 'classic')" id="set-mechanics-classic" class="py-1.5 rounded-xl border font-bold">Klasik</button>
+                        <button onclick="setSetting('mechanics', 'turbo')" id="set-mechanics-turbo" class="py-1.5 rounded-xl border font-bold">Hızlı / Turbo</button>
+                        <button onclick="setSetting('mechanics', 'assist')" id="set-mechanics-assist" class="py-1.5 rounded-xl border font-bold">Oto-Nişan</button>
+                    </div>
+                </div>
+
+                <!-- 5. Tuş Boyutlarını Ayarlama (%70 - %140) -->
+                <div class="bg-slate-950/60 p-3 rounded-2xl border border-slate-800">
+                    <div class="flex justify-between items-center font-bold mb-1.5">
+                        <span class="text-slate-200">5. 🕹️ Tuş Boyutları (Savaş Kontrolleri)</span>
+                        <span id="setting-btn-scale-val" class="text-sky-400 font-display">100%</span>
+                    </div>
+                    <input id="setting-btn-scale" type="range" min="70" max="140" value="100" oninput="updateBtnScaleSetting()" class="w-full accent-sky-500">
+                </div>
+
+                <!-- 6. Efekt Gerçekçiliğini Ayarlama -->
+                <div class="bg-slate-950/60 p-3 rounded-2xl border border-slate-800">
+                    <label class="block font-bold text-slate-200 mb-1.5">6. ✨ Efekt Gerçekçiliği (Parçacık & İz Yoğunluğu)</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setSetting('fxRealism', 'low')" id="set-fxRealism-low" class="py-1.5 rounded-xl border font-bold">Sade</button>
+                        <button onclick="setSetting('fxRealism', 'medium')" id="set-fxRealism-medium" class="py-1.5 rounded-xl border font-bold">Dengeli</button>
+                        <button onclick="setSetting('fxRealism', 'high')" id="set-fxRealism-high" class="py-1.5 rounded-xl border font-bold">Sinematik</button>
+                    </div>
+                </div>
+
+                <!-- 7. Fizik Ayarlama -->
+                <div class="bg-slate-950/60 p-3 rounded-2xl border border-slate-800">
+                    <label class="block font-bold text-slate-200 mb-1.5">7. ⚖️ Fizik Ayarları (Yerçekimi & Geri Tepme)</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setSetting('physics', 'moon')" id="set-physics-moon" class="py-1.5 rounded-xl border font-bold">Düşük Çekim</button>
+                        <button onclick="setSetting('physics', 'normal')" id="set-physics-normal" class="py-1.5 rounded-xl border font-bold">Normal Fizik</button>
+                        <button onclick="setSetting('physics', 'heavy')" id="set-physics-heavy" class="py-1.5 rounded-xl border font-bold">Ağır Darbe</button>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center pt-1">
+                    <span class="text-[11px] text-slate-400">Tüm ilerlemeyi sıfırla:</span>
+                    <button onclick="resetAllSaveData()" class="px-3 py-1.5 rounded-xl bg-rose-950 hover:bg-rose-800 border border-rose-600/60 text-rose-200 font-bold text-[11px]">Verileri Sıfırla</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 6. OYUNDAN ÇIKIŞ ONAY MODALI ==================== -->
+    <div id="exit-modal" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-sm p-5 text-center shadow-2xl">
+            <div class="text-4xl mb-2">🚪</div>
+            <h2 class="font-display text-lg font-black text-rose-400 mb-1">OYUNDAN ÇIKILSIN MI?</h2>
+            <p class="text-slate-300 text-xs mb-4">Tüm kazandığın paralar, elementler ve aşamalar otomatik olarak kaydedildi.</p>
+            <div class="flex gap-2.5">
+                <button onclick="closeModal('exit-modal')" class="game-btn flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs">Oyuna Dön</button>
+                <button onclick="confirmExitGame()" class="game-btn flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs shadow-lg">Kaydet ve Çık</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 7. SAVAŞ SONU MODALI ==================== -->
+    <div id="result-modal" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-md p-5 text-center shadow-2xl">
+            <div id="result-emoji" class="text-4xl mb-2">🏆</div>
+            <h2 id="result-title" class="font-display text-xl font-black text-emerald-400 mb-1">ZAFER!</h2>
+            <p id="result-desc" class="text-slate-300 text-xs mb-3.5"></p>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3 mb-4">
+                <span id="result-reward" class="font-display font-extrabold text-base text-amber-400">+50 PARA</span>
+            </div>
+            <div class="flex gap-2.5">
+                <button onclick="closeResultAndMenu()" class="game-btn flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs">Ana Menü</button>
+                <button id="result-next-btn" onclick="nextStageBattle()" class="game-btn flex-1 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-extrabold text-xs shadow-lg">Sonraki Aşama ➔</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * ELEMENTEL ÇÖP ADAM: EFSANEVİ 1000 AŞAMA (258 ELEMENT & SİNEMATİK SON VURUŞ)
+ * ============================================================================
+ */
+
+// -------------------- 1. WEB AUDIO API SES MOTORU --------------------
+const SoundFX = {
+    ctx: null,
+    ensure() {
+        if (!this.ctx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) this.ctx = new Ctx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+        }
+    },
+    play(kind) {
+        if (gameState.settings.muted || gameState.settings.volume <= 0) return;
+        this.ensure();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        const v = (gameState.settings.volume / 100) * 0.22;
+
+        if (kind === 'finisher') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(110, now);
+            osc.frequency.exponentialRampToValueAtTime(560, now + 0.45);
+            gain.gain.setValueAtTime(v * 1.35, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.58);
+            osc.start(now);
+            osc.stop(now + 0.58);
+        } else if (kind === 'lightning' || kind === 'simsek') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(920, now);
+            osc.frequency.exponentialRampToValueAtTime(95, now + 0.24);
+            gain.gain.setValueAtTime(v * 0.9, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
+            osc.start(now);
+            osc.stop(now + 0.24);
+        } else if (kind === 'chaos' || kind === 'odark' || kind === 'darkness' || kind === 'oni') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.36);
+            gain.gain.setValueAtTime(v * 1.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.36);
+            osc.start(now);
+            osc.stop(now + 0.36);
+        } else if (kind === 'fire' || kind === 'magma' || kind === 'roket') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(60, now + 0.3);
+            gain.gain.setValueAtTime(v, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        } else {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(95, now + 0.16);
+            gain.gain.setValueAtTime(v * 0.9, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+            osc.start(now);
+            osc.stop(now + 0.16);
+        }
+    }
+};
+
+// -------------------- 2. 8 ANA ELEMENT + 42 ÖZEL ELEMENT + 208 YENİ ELEMENT = 258 ELEMENT --------------------
+const CORE_ELEMENTS = [
+    // 1. ELEMENT YOK (0 Para)
+    {
+        id: 'none', name: 'Element Yok', price: 0, color: '#e2e8f0', glow: '#94a3b8', icon: '👊',
+        finisherStyle: 'dragon_fist', finisherName: 'EJDERHA YUMRUĞU PATLAMASI',
+        desc: '1. Yumruk (animasyonlu), 2. Tekme (animasyonlu), 3. Savunma (kollarla koruma).',
+        skills: [
+            { name: 'Yumruk', icon: '👊', cd: 0.65, dmg: 70, type: 'melee', kb: 190, anim: 'punch' },
+            { name: 'Tekme', icon: '🦶', cd: 1.2, dmg: 115, type: 'melee', kb: 290, anim: 'kick' },
+            { name: 'Savunma', icon: '🛡️', cd: 2.5, dmg: 0, type: 'shield', dur: 2.6, red: 0.80, anim: 'guard' }
+        ]
+    },
+    // 2. ATEŞ (550 Para) - Tüm ateş güçleri bizi 10sn yakar, her saniye 10 hasar alırız!
+    {
+        id: 'fire', name: 'Ateş', price: 550, color: '#f97316', glow: '#ef4444', icon: '🔥',
+        finisherStyle: 'meteor', finisherName: 'KIYAMET METEORU',
+        selfBurn10s: true,
+        desc: 'DİKKAT: Tüm Ateş güçleri seni 10sn yakar (10 hasar/sn)! Rakibi de yakar.',
+        skills: [
+            { name: 'Ateş Topu', icon: '🔥', cd: 1.1, dmg: 115, type: 'proj', spd: 660, rad: 16, burn: true, anim: 'cast1' },
+            { name: 'Ateş Püskürtme', icon: '🐉', cd: 2.5, dmg: 190, type: 'cone', rng: 255, burn: true, anim: 'cast2' },
+            { name: 'İki Elle Ateş Topu', icon: '☄️', cd: 4.0, dmg: 285, type: 'dual_proj', spd: 570, rad: 23, burn: true, anim: 'cast2' }
+        ]
+    },
+    // 3. SU (450 Para)
+    {
+        id: 'water', name: 'Su', price: 450, color: '#38bdf8', glow: '#0284c7', icon: '💧',
+        finisherStyle: 'tsunami', finisherName: 'OKYANUS TSUNAMİSİ',
+        desc: '1. Su Topu, 2. Su Dalgası, 3. Su Bariyeri (kalkan kubbesi).',
+        skills: [
+            { name: 'Su Topu', icon: '💧', cd: 1.0, dmg: 100, type: 'proj', spd: 680, rad: 16, kb: 200, anim: 'cast1' },
+            { name: 'Su Dalgası', icon: '🌊', cd: 2.4, dmg: 170, type: 'wave', spd: 500, rad: 44, kb: 370, anim: 'cast2' },
+            { name: 'Su Bariyeri', icon: '🫧', cd: 3.6, dmg: 0, type: 'barrier', dur: 3.5, red: 0.85, anim: 'guard' }
+        ]
+    },
+    // 4. TOPRAK (700 Para)
+    {
+        id: 'earth', name: 'Toprak', price: 700, color: '#ca8a04', glow: '#a16207', icon: '🪨',
+        finisherStyle: 'planet_crush', finisherName: 'DAĞ PARÇALAYAN EZİŞ',
+        desc: '1. Kaya Atma, 2. Taş Duvar, 3. Taş Golem Dönüşümü.',
+        skills: [
+            { name: 'Kaya Atma', icon: '🪨', cd: 1.25, dmg: 135, type: 'proj', spd: 550, rad: 22, kb: 260, anim: 'cast1' },
+            { name: 'Taş Duvar', icon: '🧱', cd: 3.2, dmg: 0, type: 'barrier', dur: 4.0, red: 0.90, anim: 'guard' },
+            { name: 'Taş Golem Dönüşümü', icon: '🗿', cd: 6.2, dmg: 110, type: 'golem', dur: 6.5, anim: 'cast2' }
+        ]
+    },
+    // 5. YILDIRIM (700 Para) - Her yıldırım gücü hem hasar verir hem rakibi çarpar (+150 hasar)!
+    {
+        id: 'lightning', name: 'Yıldırım', price: 700, color: '#facc15', glow: '#eab308', icon: '⚡',
+        finisherStyle: 'god_thunder', finisherName: 'TANRISAL YILDIRIM SÜTUNU',
+        desc: 'ÖZEL: Her Yıldırım gücü hem hasar verir hem adam çarpılır (+150 ekstra hasar)!',
+        skills: [
+            { name: 'Yıldırım Topu', icon: '⚡', cd: 1.2, dmg: 95, type: 'proj', spd: 820, rad: 15, shock: 150, anim: 'cast1' },
+            { name: 'Yıldırım Çaktırma', icon: '🌩️', cd: 2.8, dmg: 145, type: 'strike', shock: 150, anim: 'cast2' },
+            { name: 'Yıldırım Lazeri', icon: '🔦', cd: 4.2, dmg: 195, type: 'laser', rng: 740, shock: 150, anim: 'cast2' }
+        ]
+    },
+    // 6. KAOS (3200 Para)
+    {
+        id: 'chaos', name: 'Kaos', price: 3200, color: '#f43f5e', glow: '#a855f7', icon: '🌀',
+        finisherStyle: 'chaos_rift', finisherName: 'KAOS KARA DELİK YIRTILMASI',
+        desc: '1. 10sn Kaos Lazeri (280), 2. Arkadan Diken (320), 3. Kaos Portalı (280).',
+        skills: [
+            { name: 'Kaos Lazeri (10sn)', icon: '🔴', cd: 11.0, dmg: 28, type: 'chaos_beam10', dur: 10.0, anim: 'cast2' },
+            { name: 'Arkadan Diken', icon: '🗡️', cd: 3.4, dmg: 320, type: 'chaos_spike', anim: 'punch' },
+            { name: 'Kaos Portalı', icon: '🌀', cd: 4.5, dmg: 280, type: 'chaos_portal', dur: 4.2, anim: 'guard' }
+        ]
+    },
+    // 7. ODARK (3200 Para)
+    {
+        id: 'odark', name: 'Odark', price: 3200, color: '#d8b4fe', glow: '#9333ea', icon: '🔮',
+        finisherStyle: 'odark_nova', finisherName: 'ODARK EVREN ÇÖKÜŞÜ',
+        desc: '1. Olduğu Yerde Dondur (280), 2. Yansıtma Kalkanı, 3. Dev Odark Topu (450).',
+        skills: [
+            { name: 'Odark Dondurma', icon: '🧊', cd: 3.2, dmg: 280, type: 'odark_freeze', freeze: 3.0, anim: 'cast1' },
+            { name: 'Odark Yansıtma Kalkanı', icon: '🪞', cd: 4.0, dmg: 0, type: 'reflect_shield', dur: 3.8, anim: 'guard' },
+            { name: 'Dev Odark Topu', icon: '🟣', cd: 5.2, dmg: 450, type: 'odark_orb', spd: 530, rad: 36, anim: 'raise_hands' }
+        ]
+    },
+    // 8. KARANLIK (2800 Para)
+    {
+        id: 'darkness', name: 'Karanlık', price: 2800, color: '#94a3b8', glow: '#475569', icon: '🌑',
+        finisherStyle: 'abyss_eclipse', finisherName: 'MUTLAK KARANLIK TUTULMASI',
+        desc: '1. Yerden 4 Diken (4x70=280), 2. Üçlü Karanlık Top (3x40=120), 3. Karanlık Portal Lazeri (380).',
+        skills: [
+            { name: 'Yerden Dikenler (4x)', icon: '🌵', cd: 3.0, dmg: 70, type: 'dark_spikes4', anim: 'cast1' },
+            { name: 'Üçlü Karanlık Top', icon: '⚫', cd: 2.4, dmg: 40, type: 'dark_triple', spd: 710, rad: 15, anim: 'cast1' },
+            { name: 'Karanlık Portal Lazeri', icon: '🕳️', cd: 4.8, dmg: 380, type: 'dark_portal_laser', anim: 'right_hand_up' }
+        ]
+    }
+];
+
+// KULLANICININ LİSTESİNDEKİ 42 ÖZEL ELEMENT (Birebir özel mekaniklerle!)
+const SPECIAL_42_ELEMENTS = [
+    {
+        id: 'buz', name: 'Buz', price: 650, color: '#67e8f9', glow: '#06b6d4', icon: '❄️',
+        finisherStyle: 'tsunami', finisherName: 'MUTLAK SIFIR BUZUL ÇAĞI',
+        desc: '1. Buz Mızrağı, 2. Dondurma Nefesi (rakibi dondurur), 3. Buz Kalkanı.',
+        skills: [
+            { name: 'Buz Mızrağı', icon: '❄️', cd: 1.1, dmg: 110, type: 'proj', spd: 720, rad: 15, anim: 'cast1' },
+            { name: 'Dondurma Nefesi', icon: '🧊', cd: 3.0, dmg: 145, type: 'odark_freeze', freeze: 2.6, anim: 'cast2' },
+            { name: 'Buz Kalkanı', icon: '🛡️', cd: 3.5, dmg: 0, type: 'shield', dur: 3.2, red: 0.85, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'magma', name: 'Magma', price: 1150, color: '#ea580c', glow: '#9a3412', icon: '🌋',
+        finisherStyle: 'meteor', finisherName: 'VOLKANİK KIYAMET PATLAMASI',
+        desc: '1. Magma Kayası, 2. Lav Fışkırtması (yerden patlama), 3. Eriyik Zırh.',
+        skills: [
+            { name: 'Magma Kayası', icon: '🌋', cd: 1.2, dmg: 140, type: 'proj', spd: 610, rad: 20, burn: true, anim: 'cast1' },
+            { name: 'Lav Fışkırtması', icon: '🔥', cd: 2.8, dmg: 225, type: 'strike', burn: true, anim: 'cast2' },
+            { name: 'Eriyik Zırh', icon: '🛡️', cd: 3.8, dmg: 0, type: 'shield', dur: 3.5, red: 0.88, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'lazer', name: 'Lazer', price: 1350, color: '#f43f5e', glow: '#e11d48', icon: '🔦',
+        finisherStyle: 'god_thunder', finisherName: 'YÖRÜNGE PLAZMA LAZERİ',
+        desc: '1. Foton Atışı, 2. Çift Lazer, 3. Dev Bir Lazer Atmak.',
+        skills: [
+            { name: 'Foton Atışı', icon: '🔴', cd: 0.95, dmg: 115, type: 'proj', spd: 890, rad: 13, anim: 'cast1' },
+            { name: 'Çift Lazer', icon: '⚡', cd: 2.2, dmg: 175, type: 'dual_proj', spd: 850, rad: 15, anim: 'cast2' },
+            { name: 'Dev Lazer Işını', icon: '🔦', cd: 3.6, dmg: 270, type: 'laser', rng: 780, anim: 'cast2' }
+        ]
+    },
+    {
+        id: 'kristal', name: 'Kristal', price: 1650, color: '#e879f9', glow: '#c026d3', icon: '💎',
+        finisherStyle: 'odark_nova', finisherName: 'SONSUZ ELMAS YAĞMURU',
+        desc: '1. Kristal Ok, 2. Havada 20 Kristal Yağmuru, 3. Elmas Bariyer.',
+        skills: [
+            { name: 'Kristal Ok', icon: '💎', cd: 1.0, dmg: 120, type: 'proj', spd: 760, rad: 15, anim: 'cast1' },
+            { name: '20 Kristal Yağmuru', icon: '✨', cd: 3.8, dmg: 16, type: 'crystal_20', anim: 'raise_hands' },
+            { name: 'Elmas Bariyer', icon: '🛡️', cd: 3.6, dmg: 0, type: 'reflect_shield', dur: 3.4, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'galaksi', name: 'Galaksi', price: 3600, color: '#818cf8', glow: '#4f46e5', icon: '🌌',
+        finisherStyle: 'chaos_rift', finisherName: 'SÜPERNOVA GALAKSİ ÇARPIŞMASI',
+        desc: '1. Yıldız Patlaması, 2. Kozmik Çekim, 3. Dev Galaksi Topu (dev patlama!).',
+        skills: [
+            { name: 'Yıldız Patlaması', icon: '⭐', cd: 1.2, dmg: 155, type: 'proj', spd: 720, rad: 18, anim: 'cast1' },
+            { name: 'Kozmik Çekim', icon: '🪐', cd: 3.0, dmg: 230, type: 'strike', anim: 'cast2' },
+            { name: 'Galaksi Topu', icon: '🌌', cd: 4.5, dmg: 380, type: 'galaxy_orb', spd: 540, rad: 34, anim: 'raise_hands' }
+        ]
+    },
+    {
+        id: 'metal', name: 'Metal', price: 850, color: '#cbd5e1', glow: '#64748b', icon: '⚙️',
+        finisherStyle: 'planet_crush', finisherName: 'TİTANYUM ÇELİK PRESİ',
+        desc: '1. Çelik Bıçak, 2. Metal Kılıç Darbesi, 3. Çelik Zırh.',
+        skills: [
+            { name: 'Çelik Bıçak', icon: '🗡️', cd: 1.0, dmg: 120, type: 'proj', spd: 740, rad: 15, anim: 'cast1' },
+            { name: 'Ağır Çelik Darbe', icon: '⚔️', cd: 2.1, dmg: 185, type: 'melee', kb: 320, anim: 'punch' },
+            { name: 'Titanyum Zırh', icon: '🛡️', cd: 3.5, dmg: 0, type: 'shield', dur: 3.6, red: 0.88, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'klon', name: 'Klon', price: 1950, color: '#38bdf8', glow: '#0284c7', icon: '👥',
+        finisherStyle: 'dragon_fist', finisherName: '100 KLON KOMBO SALDIRISI',
+        desc: '1. Klon Silah Atışı, 2. Klon Çağırma (seninle savaşır!), 3. Klon Değişimi.',
+        skills: [
+            { name: 'Klon Silah Atışı', icon: '🗡️', cd: 1.05, dmg: 125, type: 'proj', spd: 730, rad: 16, anim: 'cast1' },
+            { name: 'Savaşçı Klon Çağır', icon: '👥', cd: 5.5, dmg: 65, type: 'spawn_clone', dur: 7.0, anim: 'cast2' },
+            { name: 'Klon Işınlanması', icon: '💨', cd: 2.8, dmg: 175, type: 'blink', anim: 'kick' }
+        ]
+    },
+    {
+        id: 'tahta', name: 'Tahta', price: 480, color: '#a16207', glow: '#713f12', icon: '🪵',
+        finisherStyle: 'planet_crush', finisherName: 'KADİM DEV AĞAÇ MÜHRÜ',
+        desc: '1. Kütük Fırlatma, 2. Yerden Kök Kapanı, 3. Tahta Kalkan.',
+        skills: [
+            { name: 'Kütük Fırlatma', icon: '🪵', cd: 1.15, dmg: 115, type: 'proj', spd: 610, rad: 19, kb: 240, anim: 'cast1' },
+            { name: 'Kök Kapanı', icon: '🌿', cd: 2.8, dmg: 160, type: 'odark_freeze', freeze: 2.0, anim: 'cast2' },
+            { name: 'Tahta Kalkan', icon: '🛡️', cd: 3.2, dmg: 0, type: 'barrier', dur: 3.4, red: 0.84, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'yasam', name: 'Yaşam', price: 2400, color: '#4ade80', glow: '#16a34a', icon: '💚',
+        finisherStyle: 'tsunami', finisherName: 'HAYAT AĞACI YENİDEN DOĞUŞU',
+        desc: 'ÖZEL: Canın 0 olursa 1 kez +450 Can ile yeniden dirilirsin! İyileşme gücü.',
+        hasAutoRevive: true,
+        skills: [
+            { name: 'Yaşam Işını', icon: '💚', cd: 1.1, dmg: 115, type: 'proj', spd: 690, rad: 16, anim: 'cast1' },
+            { name: 'Can Yenileme (+220)', icon: '💖', cd: 5.0, dmg: 220, type: 'heal_self', anim: 'raise_hands' },
+            { name: 'Yaşam Kalkanı', icon: '🌿', cd: 3.8, dmg: 0, type: 'shield', dur: 3.4, red: 0.85, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'sarsinti', name: 'Sarsıntı', price: 1100, color: '#d97706', glow: '#92400e', icon: '🫨',
+        finisherStyle: 'planet_crush', finisherName: '10.0 ŞİDDETİNDE BÜYÜK DEPREM',
+        desc: '1. Titreşim Yumruğu, 2. Deprem Şok Dalgası, 3. Sarsıntı Patlaması.',
+        skills: [
+            { name: 'Titreşim Yumruğu', icon: '👊', cd: 0.9, dmg: 125, type: 'melee', kb: 280, anim: 'punch' },
+            { name: 'Deprem Dalgası', icon: '🌊', cd: 2.4, dmg: 195, type: 'wave', spd: 560, rad: 46, kb: 420, anim: 'cast2' },
+            { name: 'Sarsıntı Patlaması', icon: '💥', cd: 3.5, dmg: 230, type: 'strike', anim: 'cast2' }
+        ]
+    },
+    {
+        id: 'isi', name: 'Isı', price: 950, color: '#fb923c', glow: '#ea580c', icon: '🌡️',
+        finisherStyle: 'meteor', finisherName: 'GÜNEŞ ÇEKİRDEĞİ ERİMESİ',
+        desc: '1. Sıcak Hava Dalgası, 2. Aşırı Sıcaklık (rakibi yakar!), 3. Isı Kalkanı.',
+        skills: [
+            { name: 'Sıcak Dalga', icon: '🌡️', cd: 1.05, dmg: 120, type: 'proj', spd: 700, rad: 17, burn: true, anim: 'cast1' },
+            { name: 'Aşırı Sıcaklık (Yak)', icon: '☀️', cd: 2.9, dmg: 185, type: 'cone', rng: 270, burn: true, anim: 'cast2' },
+            { name: 'Isı Kalkanı', icon: '🛡️', cd: 3.5, dmg: 0, type: 'shield', dur: 3.2, red: 0.85, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'lego_ninjago', name: 'Lego Ninjago', price: 2900, color: '#facc15', glow: '#ca8a04', icon: '🌪️',
+        finisherStyle: 'god_thunder', finisherName: 'ALTIN EJDERHA SPINJITZU KASIRGASI',
+        desc: 'ÖZEL: Spinjitzu! 10 saniye boyunca sarı bir hortuma dönüşüp çarptıkça 50 hasar verir!',
+        skills: [
+            { name: 'Altın Yıldız Atışı', icon: '⭐', cd: 1.0, dmg: 125, type: 'proj', spd: 760, rad: 16, anim: 'cast1' },
+            { name: 'SPINJITZU HORTUMU (10sn)', icon: '🌪️', cd: 11.5, dmg: 50, type: 'spinjitzu_10s', dur: 10.0, anim: 'spinjitzu' },
+            { name: 'Ninja Tekmesi', icon: '🦶', cd: 1.8, dmg: 185, type: 'melee', kb: 320, anim: 'kick' }
+        ]
+    },
+    {
+        id: 'hiz', name: 'Hız', price: 2100, color: '#fef08a', glow: '#eab308', icon: '⚡',
+        finisherStyle: 'god_thunder', finisherName: 'IŞIK HIZI SONSUZ KOMBO',
+        desc: '1. Şimşek Koşusu, 2. Işık Hızı Çoklu Saldırı (her taraftan vurur!), 3. Hız İllüzyonu.',
+        skills: [
+            { name: 'Hızlı Yumruk', icon: '💨', cd: 0.75, dmg: 110, type: 'blink', anim: 'punch' },
+            { name: 'Işık Hızı Çoklu Vuruş', icon: '⚡', cd: 3.4, dmg: 260, type: 'speed_blitz', anim: 'kick' },
+            { name: 'Hız Kaçışı', icon: '🛡️', cd: 3.0, dmg: 0, type: 'shield', dur: 2.8, red: 0.90, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'zaman', name: 'Zaman', price: 3100, color: '#2dd4bf', glow: '#0d9488', icon: '⏳',
+        finisherStyle: 'chaos_rift', finisherName: 'ZAMAN ÇİZGİSİ SİLİNİŞİ',
+        desc: '1. Zaman Oku, 2. Zamanı Dondur (rakip tamamen donar!), 3. Geçmişe Dönüş (+180 Can).',
+        skills: [
+            { name: 'Zaman Oku', icon: '⏳', cd: 1.1, dmg: 135, type: 'proj', spd: 760, rad: 16, anim: 'cast1' },
+            { name: 'Zamanı Dondur', icon: '⏸️', cd: 4.2, dmg: 210, type: 'odark_freeze', freeze: 3.5, anim: 'raise_hands' },
+            { name: 'Zamanı Geri Sar (+180)', icon: '⏪', cd: 5.5, dmg: 180, type: 'heal_self', anim: 'guard' }
+        ]
+    },
+    {
+        id: 'ruzgar', name: 'Rüzgar', price: 620, color: '#a7f3d0', glow: '#10b981', icon: '🍃',
+        finisherStyle: 'tsunami', finisherName: 'GÖKYÜZÜ KASIRGA KESİĞİ',
+        desc: '1. Rüzgar Bıçağı, 2. Hortum Dalgası, 3. Hava Yastığı.',
+        skills: [
+            { name: 'Rüzgar Bıçağı', icon: '🍃', cd: 0.95, dmg: 110, type: 'proj', spd: 790, rad: 16, kb: 240, anim: 'cast1' },
+            { name: 'Hortum Dalgası', icon: '🌪️', cd: 2.4, dmg: 175, type: 'wave', spd: 580, rad: 44, kb: 410, anim: 'cast2' },
+            { name: 'Hava Kalkanı', icon: '🛡️', cd: 3.4, dmg: 0, type: 'shield', dur: 3.2, red: 0.85, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'oni', name: 'Oni', price: 3800, color: '#dc2626', glow: '#7f1d1d', icon: '👹',
+        finisherStyle: 'chaos_rift', finisherName: 'DÖRT KOLLU İBLİS ONİ YIKIMI',
+        desc: 'ÖZEL: Dört kollu, kanatlı ve boynuzlu Oni yaratığına dönüşür ve savaş boyunca öyle kalır!',
+        skills: [
+            { name: 'Oni Pençesi', icon: '👹', cd: 0.95, dmg: 155, type: 'melee', kb: 300, anim: 'punch' },
+            { name: 'ONİ DÖNÜŞÜMÜ (Kalıcı)', icon: '🦇', cd: 8.0, dmg: 220, type: 'oni_transform', anim: 'raise_hands' },
+            { name: 'Karanlık Ateş Topu', icon: '🔥', cd: 2.4, dmg: 250, type: 'proj', spd: 680, rad: 22, burn: true, anim: 'cast2' }
+        ]
+    },
+    {
+        id: 'isik', name: 'Işık', price: 1450, color: '#fef9c3', glow: '#facc15', icon: '☀️',
+        finisherStyle: 'god_thunder', finisherName: 'CENNETSEL IŞIK PATLAMASI',
+        desc: '1. Işık Hüzmesi, 2. Kör Edici Lazer, 3. Kutsal Kalkan.',
+        skills: [
+            { name: 'Işık Hüzmesi', icon: '✨', cd: 0.95, dmg: 125, type: 'proj', spd: 860, rad: 15, anim: 'cast1' },
+            { name: 'Güneş Lazeri', icon: '☀️', cd: 3.2, dmg: 235, type: 'laser', rng: 760, anim: 'cast2' },
+            { name: 'Işık Kalkanı', icon: '🛡️', cd: 3.6, dmg: 0, type: 'reflect_shield', dur: 3.4, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'uzay', name: 'Uzay', price: 2700, color: '#6366f1', glow: '#312e81', icon: '🪐',
+        finisherStyle: 'chaos_rift', finisherName: 'EVRENSEL METEOR YAĞMURU',
+        desc: '1. Meteor Atışı, 2. Uzay Bükülmesi, 3. Kara Delik Çarpışı.',
+        skills: [
+            { name: 'Meteor Atışı', icon: '☄️', cd: 1.2, dmg: 145, type: 'proj', spd: 690, rad: 20, anim: 'cast1' },
+            { name: 'Uzay Bükülmesi', icon: '🌀', cd: 2.8, dmg: 220, type: 'blink', anim: 'kick' },
+            { name: 'Uzay Portalı', icon: '🪐', cd: 4.2, dmg: 280, type: 'chaos_portal', dur: 3.8, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'kehribar', name: 'Kehribar', price: 3400, color: '#f59e0b', glow: '#b45309', icon: '🟠',
+        finisherStyle: 'odark_nova', finisherName: 'KEHRİBAR GÜÇ HAPSİ',
+        desc: 'ÖZEL: Karşı kısımla aynı güce sahip olur! Düşmanın elementini kopyalar.',
+        skills: [
+            { name: 'Kehribar Kristali', icon: '🟠', cd: 1.1, dmg: 135, type: 'proj', spd: 710, rad: 17, anim: 'cast1' },
+            { name: 'GÜÇ KOPYALA (Rakibi Çal)', icon: '🪞', cd: 6.0, dmg: 150, type: 'copy_enemy', anim: 'raise_hands' },
+            { name: 'Kehribar Kafesi', icon: '🧊', cd: 3.5, dmg: 195, type: 'odark_freeze', freeze: 2.5, anim: 'cast2' }
+        ]
+    },
+    {
+        id: 'zehir', name: 'Zehir', price: 780, color: '#84cc16', glow: '#3f6212', icon: '🧪',
+        finisherStyle: 'tsunami', finisherName: 'ÖLÜMCÜL ASİT BATAMI',
+        desc: '1. Zehir Oku, 2. Zehir Bulutu (sürekli hasar), 3. Antidot Kalkanı.',
+        skills: [
+            { name: 'Zehir Oku', icon: '🧪', cd: 1.05, dmg: 115, type: 'proj', spd: 720, rad: 15, burn: true, anim: 'cast1' },
+            { name: 'Zehir Bulutu', icon: '☠️', cd: 2.6, dmg: 180, type: 'cone', rng: 260, burn: true, anim: 'cast2' },
+            { name: 'Toksik Kalkan', icon: '🛡️', cd: 3.5, dmg: 0, type: 'shield', dur: 3.2, red: 0.85, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'doga', name: 'Doğa', price: 680, color: '#22c55e', glow: '#15803d', icon: '🌿',
+        finisherStyle: 'planet_crush', finisherName: 'ORMANIN GAZABI',
+        desc: '1. Yaprak Fırtınası, 2. Sarmaşık Kapanı, 3. Doğa Yenilenmesi.',
+        skills: [
+            { name: 'Yaprak Bıçağı', icon: '🍃', cd: 0.95, dmg: 110, type: 'proj', spd: 750, rad: 15, anim: 'cast1' },
+            { name: 'Sarmaşık Kapanı', icon: '🌿', cd: 2.9, dmg: 165, type: 'odark_freeze', freeze: 2.2, anim: 'cast2' },
+            { name: 'Doğa Şifası (+150)', icon: '🌱', cd: 5.0, dmg: 150, type: 'heal_self', anim: 'raise_hands' }
+        ]
+    },
+    {
+        id: 'kungfu', name: 'Kungfu', price: 520, color: '#fbbf24', glow: '#b45309', icon: '🥋',
+        finisherStyle: 'dragon_fist', finisherName: 'BÜYÜK USTA EJDERHA TEKMESİ',
+        desc: 'Klasik Kungfu hareketleri: 1. Hızlı Yumruk, 2. Uçan Tekme, 3. Usta Savunması.',
+        skills: [
+            { name: 'Kungfu Yumruğu', icon: '👊', cd: 0.55, dmg: 95, type: 'melee', kb: 220, anim: 'punch' },
+            { name: 'Uçan Kungfu Tekmesi', icon: '🦶', cd: 1.1, dmg: 155, type: 'melee', kb: 360, anim: 'kick' },
+            { name: 'Kungfu Savunması', icon: '🥋', cd: 2.4, dmg: 0, type: 'shield', dur: 2.8, red: 0.88, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'golge', name: 'Gölge', price: 1400, color: '#64748b', glow: '#1e293b', icon: '👤',
+        finisherStyle: 'abyss_eclipse', finisherName: 'GÖLGE SUİKASTÇI İNFAZI',
+        desc: '1. Gölge Bıçağı, 2. Gölge Adımı (arkadan vurur), 3. Karanlık Sis.',
+        skills: [
+            { name: 'Gölge Bıçağı', icon: '🗡️', cd: 1.0, dmg: 125, type: 'proj', spd: 770, rad: 15, anim: 'cast1' },
+            { name: 'Gölge Adımı', icon: '👤', cd: 2.6, dmg: 210, type: 'blink', anim: 'punch' },
+            { name: 'Gölge Kalkanı', icon: '🛡️', cd: 3.5, dmg: 0, type: 'shield', dur: 3.2, red: 0.86, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'teknoloji', name: 'Teknoloji', price: 1850, color: '#06b6d4', glow: '#0e7490', icon: '🤖',
+        finisherStyle: 'god_thunder', finisherName: 'UYDU İYON TOPU ATIŞI',
+        desc: '1. Plazma Mermisi, 2. Savaş Dronu Çağır, 3. Enerji Kalkanı.',
+        skills: [
+            { name: 'Plazma Mermisi', icon: '🔵', cd: 0.95, dmg: 125, type: 'proj', spd: 820, rad: 15, anim: 'cast1' },
+            { name: 'Savaş Dronu Çağır', icon: '🛸', cd: 5.0, dmg: 60, type: 'spawn_clone', dur: 6.5, anim: 'cast2' },
+            { name: 'Nano Kalkan', icon: '🛡️', cd: 3.6, dmg: 0, type: 'reflect_shield', dur: 3.4, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'tektonik', name: 'Tektonik', price: 1250, color: '#b45309', glow: '#78350f', icon: '🏔️',
+        finisherStyle: 'planet_crush', finisherName: 'KITA ÇARPIŞMASI',
+        desc: '1. Kaya Parçası, 2. Yer Yarılması, 3. Kaya Duvarı.',
+        skills: [
+            { name: 'Kaya Parçası', icon: '🪨', cd: 1.15, dmg: 135, type: 'proj', spd: 600, rad: 21, anim: 'cast1' },
+            { name: 'Yer Yarılması', icon: '🏔️', cd: 2.8, dmg: 210, type: 'dark_spikes4', anim: 'cast2' },
+            { name: 'Kaya Duvarı', icon: '🧱', cd: 3.6, dmg: 0, type: 'barrier', dur: 3.8, red: 0.90, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'fuzyon', name: 'Füzyon', price: 2500, color: '#ec4899', glow: '#be185d', icon: '⚛️',
+        finisherStyle: 'odark_nova', finisherName: 'ÇEKİRDEK FÜZYON PATLAMASI',
+        desc: '1. Füzyon Küresi, 2. Çift Enerji Birleşimi, 3. Plazma Lazeri.',
+        skills: [
+            { name: 'Füzyon Küresi', icon: '⚛️', cd: 1.1, dmg: 140, type: 'proj', spd: 740, rad: 18, anim: 'cast1' },
+            { name: 'Çift Füzyon Topu', icon: '💥', cd: 2.7, dmg: 230, type: 'dual_proj', spd: 670, rad: 21, anim: 'cast2' },
+            { name: 'Füzyon Lazeri', icon: '🔦', cd: 3.9, dmg: 290, type: 'laser', rng: 760, anim: 'cast2' }
+        ]
+    },
+    {
+        id: 'denge', name: 'Denge', price: 1750, color: '#e2e8f0', glow: '#64748b', icon: '☯️',
+        finisherStyle: 'odark_nova', finisherName: 'YİN-YANG MUTLAK UYUM',
+        desc: '1. Yin-Yang Küresi, 2. Denge Dalgası, 3. Yansıtıcı Uyum Kalkanı.',
+        skills: [
+            { name: 'Yin-Yang Küresi', icon: '☯️', cd: 1.05, dmg: 130, type: 'proj', spd: 730, rad: 17, anim: 'cast1' },
+            { name: 'Denge Dalgası', icon: '🌊', cd: 2.6, dmg: 195, type: 'wave', spd: 560, rad: 42, anim: 'cast2' },
+            { name: 'Uyum Kalkanı', icon: '🛡️', cd: 3.6, dmg: 0, type: 'reflect_shield', dur: 3.5, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'refleks', name: 'Refleks', price: 2200, color: '#c084fc', glow: '#7e22ce', icon: '👁️',
+        finisherStyle: 'dragon_fist', finisherName: 'ÜSTÜN İÇGÜDÜ KARŞI SALDIRI',
+        desc: '1. Ani Darbe, 2. Işık Hızı Karşı Atak, 3. Kusursuz Kaçınma Kalkanı.',
+        skills: [
+            { name: 'Ani Darbe', icon: '👊', cd: 0.85, dmg: 125, type: 'blink', anim: 'punch' },
+            { name: 'Refleks Kombo', icon: '⚡', cd: 2.9, dmg: 240, type: 'speed_blitz', anim: 'kick' },
+            { name: 'Kusursuz Refleks', icon: '👁️', cd: 3.4, dmg: 0, type: 'reflect_shield', dur: 3.2, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'boyut', name: 'Boyut', price: 2950, color: '#a855f7', glow: '#581c87', icon: '🌀',
+        finisherStyle: 'chaos_rift', finisherName: 'BOYUTLAR ARASI KESİK',
+        desc: '1. Boyut Kesiği, 2. Işınlanma Saldırısı, 3. Boyut Portalı (280 hasar yansıtır).',
+        skills: [
+            { name: 'Boyut Kesiği', icon: '🗡️', cd: 1.1, dmg: 145, type: 'proj', spd: 780, rad: 18, anim: 'cast1' },
+            { name: 'Boyut Sıçraması', icon: '🌀', cd: 2.6, dmg: 225, type: 'blink', anim: 'kick' },
+            { name: 'Boyut Portalı', icon: '🕳️', cd: 4.2, dmg: 280, type: 'chaos_portal', dur: 4.0, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'yapiskan', name: 'Yapışkan', price: 460, color: '#a3e635', glow: '#4d7c0f', icon: '🟢',
+        finisherStyle: 'tsunami', finisherName: 'DEV BALÇIK PATLAMASI',
+        desc: '1. Yapışkan Top, 2. Balçık Tuzağı (rakibi sabitler), 3. Esnek Kalkan.',
+        skills: [
+            { name: 'Yapışkan Top', icon: '🟢', cd: 1.05, dmg: 105, type: 'proj', spd: 640, rad: 18, anim: 'cast1' },
+            { name: 'Balçık Tuzağı', icon: '🪤', cd: 2.8, dmg: 150, type: 'odark_freeze', freeze: 2.4, anim: 'cast2' },
+            { name: 'Esnek Kalkan', icon: '🛡️', cd: 3.4, dmg: 0, type: 'shield', dur: 3.2, red: 0.85, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'sok_dalgasi', name: 'Şok Dalgası', price: 1180, color: '#38bdf8', glow: '#0369a1', icon: '💥',
+        finisherStyle: 'planet_crush', finisherName: 'MEGA ŞOK PATLAMASI',
+        desc: '1. Şok Yumruğu, 2. Dev Şok Dalgası (çok uzağa fırlatır), 3. İtici Kalkan.',
+        skills: [
+            { name: 'Şok Atışı', icon: '💥', cd: 1.05, dmg: 125, type: 'proj', spd: 760, rad: 18, kb: 320, anim: 'cast1' },
+            { name: 'Dev Şok Dalgası', icon: '🌊', cd: 2.4, dmg: 195, type: 'wave', spd: 620, rad: 48, kb: 480, anim: 'cast2' },
+            { name: 'İtici Bariyer', icon: '🛡️', cd: 3.5, dmg: 0, type: 'barrier', dur: 3.4, red: 0.87, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'baloncuk', name: 'Baloncuk', price: 420, color: '#7dd3fc', glow: '#0284c7', icon: '🫧',
+        finisherStyle: 'tsunami', finisherName: 'DEV KÖPÜK PATLAMASI',
+        desc: '1. Sabun Baloncuğu, 2. Baloncuk Hapsi (rakibi havada hapseder), 3. Baloncuk Kalkanı.',
+        skills: [
+            { name: 'Hızlı Baloncuk', icon: '🫧', cd: 0.95, dmg: 100, type: 'proj', spd: 670, rad: 18, anim: 'cast1' },
+            { name: 'Baloncuk Hapsi', icon: '🔮', cd: 2.9, dmg: 155, type: 'odark_freeze', freeze: 2.4, anim: 'cast2' },
+            { name: 'Baloncuk Kalkanı', icon: '🛡️', cd: 3.4, dmg: 0, type: 'reflect_shield', dur: 3.0, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'ses', name: 'Ses', price: 980, color: '#f472b6', glow: '#db2777', icon: '🔊',
+        finisherStyle: 'god_thunder', finisherName: 'SÜPERSONİK ÇIĞLIK PATLAMASI',
+        desc: '1. Ses Dalgası, 2. Sonik Çığlık (geniş alan), 3. Titreşim Kalkanı.',
+        skills: [
+            { name: 'Ses Halkası', icon: '🔊', cd: 1.0, dmg: 120, type: 'proj', spd: 780, rad: 17, anim: 'cast1' },
+            { name: 'Sonik Çığlık', icon: '📢', cd: 2.5, dmg: 185, type: 'cone', rng: 290, anim: 'cast2' },
+            { name: 'Sonik Bariyer', icon: '🛡️', cd: 3.5, dmg: 0, type: 'barrier', dur: 3.3, red: 0.85, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'akil', name: 'Akıl', price: 2150, color: '#e879f9', glow: '#a21caf', icon: '🧠',
+        finisherStyle: 'odark_nova', finisherName: 'ZİHİNSEL ÇÖKÜŞ DARBESİ',
+        desc: '1. Psişik Dalga, 2. Zihin Kontrolü (rakibi dondurur), 3. Telekinezi Kalkanı.',
+        skills: [
+            { name: 'Psişik Dalga', icon: '🧠', cd: 1.05, dmg: 135, type: 'proj', spd: 750, rad: 17, anim: 'cast1' },
+            { name: 'Zihin Kilidi', icon: '🌀', cd: 3.2, dmg: 225, type: 'odark_freeze', freeze: 2.8, anim: 'raise_hands' },
+            { name: 'Telekinezi Kalkanı', icon: '🛡️', cd: 3.6, dmg: 0, type: 'reflect_shield', dur: 3.4, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'ongorme', name: 'Ön Görme', price: 2050, color: '#34d399', glow: '#059669', icon: '🔮',
+        finisherStyle: 'dragon_fist', finisherName: 'GELECEĞİ GÖREN KESİN DARBE',
+        desc: '1. Kesin Vuruş, 2. Geleceği Okuma (karşı saldırı), 3. Öngörü Kalkanı.',
+        skills: [
+            { name: 'Kesin Darbe', icon: '🎯', cd: 1.0, dmg: 135, type: 'proj', spd: 820, rad: 15, anim: 'cast1' },
+            { name: 'Öngörü Karşı Atak', icon: '⚡', cd: 2.8, dmg: 215, type: 'blink', anim: 'kick' },
+            { name: 'Gelecek Kalkanı', icon: '🔮', cd: 3.5, dmg: 0, type: 'chaos_portal', dur: 3.5, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'gorunmezlik', name: 'Görünmezlik', price: 1550, color: '#94a3b8', glow: '#475569', icon: '👻',
+        finisherStyle: 'abyss_eclipse', finisherName: 'HAYALET SUİKAST DARBESİ',
+        desc: '1. Gizli Hançer, 2. Görünmez Pusu (arkadan kritik vuruş), 3. Görünmezlik Pelerini.',
+        skills: [
+            { name: 'Gizli Hançer', icon: '🗡️', cd: 0.95, dmg: 125, type: 'proj', spd: 790, rad: 14, anim: 'cast1' },
+            { name: 'Görünmez Pusu', icon: '👻', cd: 2.8, dmg: 230, type: 'blink', anim: 'punch' },
+            { name: 'Görünmezlik Kalkanı', icon: '🛡️', cd: 3.6, dmg: 0, type: 'shield', dur: 3.5, red: 0.92, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'roket', name: 'Roket', price: 1480, color: '#ef4444', glow: '#b91c1c', icon: '🚀',
+        finisherStyle: 'meteor', finisherName: 'NÜKLEER FÜZE YAĞMURU',
+        desc: '1. Mini Roket, 2. Çift Ağır Füze, 3. Hava Savunma Kalkanı.',
+        skills: [
+            { name: 'Mini Roket', icon: '🚀', cd: 1.1, dmg: 135, type: 'proj', spd: 740, rad: 17, burn: true, anim: 'cast1' },
+            { name: 'Çift Ağır Füze', icon: '💣', cd: 2.7, dmg: 225, type: 'dual_proj', spd: 680, rad: 20, burn: true, anim: 'cast2' },
+            { name: 'Patlayıcı Kalkan', icon: '🛡️', cd: 3.6, dmg: 0, type: 'barrier', dur: 3.4, red: 0.86, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'simsek', name: 'Şimşek', price: 1680, color: '#fde047', glow: '#ca8a04', icon: '🌩️',
+        finisherStyle: 'god_thunder', finisherName: 'GÖK GÜRÜLTÜSÜ KIYAMETİ',
+        desc: '1. Şimşek Oku, 2. Gökten Yıldırım İndirme, 3. Elektrik Kafesi.',
+        skills: [
+            { name: 'Şimşek Oku', icon: '⚡', cd: 1.0, dmg: 130, type: 'proj', spd: 860, rad: 15, shock: 100, anim: 'cast1' },
+            { name: 'Gökten Yıldırım', icon: '🌩️', cd: 2.6, dmg: 210, type: 'strike', shock: 100, anim: 'cast2' },
+            { name: 'Elektrik Kalkanı', icon: '🛡️', cd: 3.6, dmg: 0, type: 'shield', dur: 3.3, red: 0.86, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'sonsuzluk', name: 'Sonsuzluk', price: 4800, color: '#f43f5e', glow: '#7e22ce', icon: '♾️',
+        finisherStyle: 'chaos_rift', finisherName: 'SONSUZLUK EVREN SİLİNİŞİ',
+        desc: '1. Sonsuz Enerji Küresi, 2. Sonsuzluk Lazeri, 3. Mutlak Dokunulmazlık Kalkanı.',
+        skills: [
+            { name: 'Sonsuzluk Küresi', icon: '♾️', cd: 1.1, dmg: 185, type: 'proj', spd: 780, rad: 20, anim: 'cast1' },
+            { name: 'Sonsuzluk Lazeri', icon: '🔦', cd: 3.4, dmg: 340, type: 'laser', rng: 800, anim: 'raise_hands' },
+            { name: 'Sonsuzluk Bariyeri', icon: '🛡️', cd: 4.0, dmg: 0, type: 'reflect_shield', dur: 3.8, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'duman', name: 'Duman', price: 440, color: '#9ca3af', glow: '#4b5563', icon: '💨',
+        finisherStyle: 'abyss_eclipse', finisherName: 'BOĞUCU KARANLIK DUMAN',
+        desc: '1. Duman Topu, 2. Boğucu Sis Bulutu, 3. Duman Perdesi.',
+        skills: [
+            { name: 'Duman Topu', icon: '💨', cd: 1.0, dmg: 105, type: 'proj', spd: 690, rad: 18, anim: 'cast1' },
+            { name: 'Sis Bulutu', icon: '🌫️', cd: 2.5, dmg: 160, type: 'cone', rng: 265, anim: 'cast2' },
+            { name: 'Duman Perdesi', icon: '🛡️', cd: 3.3, dmg: 0, type: 'shield', dur: 3.3, red: 0.85, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'buhar', name: 'Buhar', price: 490, color: '#e0f2fe', glow: '#38bdf8', icon: '♨️',
+        finisherStyle: 'tsunami', finisherName: 'KAYNAR BASINÇ PATLAMASI',
+        desc: '1. Kaynar Buhar Topu, 2. Basınçlı Buhar Püskürtme, 3. Buhar Kalkanı.',
+        skills: [
+            { name: 'Buhar Topu', icon: '♨️', cd: 1.0, dmg: 110, type: 'proj', spd: 710, rad: 17, anim: 'cast1' },
+            { name: 'Basınçlı Buhar', icon: '💨', cd: 2.4, dmg: 175, type: 'cone', rng: 260, anim: 'cast2' },
+            { name: 'Buhar Kalkanı', icon: '🛡️', cd: 3.4, dmg: 0, type: 'shield', dur: 3.2, red: 0.84, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'buyu', name: 'Büyü', price: 1780, color: '#c084fc', glow: '#7e22ce', icon: '🪄',
+        finisherStyle: 'odark_nova', finisherName: 'KADİM BÜYÜCÜ KIYAMET MÜHRÜ',
+        desc: '1. Büyü Küresi, 2. Gökten Büyü Yıldırımı, 3. Büyülü Ayna Kalkanı.',
+        skills: [
+            { name: 'Büyü Küresi', icon: '🪄', cd: 1.05, dmg: 135, type: 'proj', spd: 750, rad: 17, anim: 'cast1' },
+            { name: 'Mistik Yıldırım', icon: '✨', cd: 2.7, dmg: 215, type: 'strike', anim: 'cast2' },
+            { name: 'Büyü Aynası', icon: '🪞', cd: 3.6, dmg: 0, type: 'reflect_shield', dur: 3.5, anim: 'guard' }
+        ]
+    },
+    {
+        id: 'seytani', name: 'Şeytani', price: 3350, color: '#ef4444', glow: '#7f1d1d', icon: '😈',
+        finisherStyle: 'chaos_rift', finisherName: 'CEHENNEM ATEŞİ İNFAZI',
+        desc: '1. Cehennem Ateşi, 2. Şeytani Pençe (arkadan saldırı), 3. Karanlık Lanet.',
+        skills: [
+            { name: 'Cehennem Topu', icon: '🔥', cd: 1.1, dmg: 155, type: 'proj', spd: 710, rad: 19, burn: true, anim: 'cast1' },
+            { name: 'Şeytani Pençe', icon: '😈', cd: 2.9, dmg: 265, type: 'chaos_spike', anim: 'punch' },
+            { name: 'Cehennem Kalkanı', icon: '🛡️', cd: 3.8, dmg: 0, type: 'shield', dur: 3.5, red: 0.88, anim: 'guard' }
+        ]
+    }
+];
+
+// KALAN 208 BENZERSİZ ELEMENT (Toplam: 8 + 42 + 208 = 258 ELEMENT)
+const EXTRA_208_NAMES = [
+    'Plazma', 'Kristal Ayna', 'Yıldız Tozu', 'Karadelik', 'Asit', 'Elmas', 'Yakut', 'Zümrüt', 'Safir', 'Kuvars',
+    'Obsidyen', 'Kum', 'Cam', 'Kağıt', 'Mürekkep', 'Boya', 'Ses Ötesi', 'Yerçekimi', 'Manyetizma', 'Radyasyon',
+    'Nükleer', 'Güneş', 'Ay', 'Yıldız', 'Kuyruklu Yıldız', 'Nebula', 'Süpernova', 'Kuantum', 'Siber', 'Nano',
+    'Lazer Kılıcı', 'Kanat', 'Pençe', 'Ejderha', 'Anka Kuşu', 'Kurt', 'Kaplan', 'Yılan', 'Akrep', 'Örümcek',
+    'Arı', 'Kelebek', 'Şahin', 'Köpekbalığı', 'Ahtapot', 'Buzul', 'Çığ', 'Kasırga', 'Tsunami', 'Volkan',
+    'Deprem', 'Fırtına', 'Dolu', 'Sis', 'Kırağı', 'Çiy', 'Gökkuşağı', 'Aurora', 'Kutup Yıldızı', 'Altın',
+    'Gümüş', 'Bronz', 'Demir', 'Çelik', 'Titanyum', 'Uranyum', 'Cıva', 'Kükürt', 'Fosfor', 'Karbon',
+    'Neon', 'Argon', 'Kripton', 'Ksenon', 'Helyum', 'Hidrojen', 'Oksijen', 'Azot', 'Tuz', 'Şeker',
+    'Kristal Buz', 'Kara Ateş', 'Mavi Ateş', 'Beyaz Yıldırım', 'Kızıl Şimşek', 'Zümrüt Alev', 'Ruh', 'Hayalet', 'İskelet', 'Vampir',
+    'Kurtadam', 'Melek', 'Titan', 'Golem', 'Dev', 'Cüce', 'Elf', 'Ork', 'Goblin', 'Samuray',
+    'Ninja', 'Şövalye', 'Viking', 'Gladyatör', 'Kovboy', 'Korsan', 'Sihirbaz', 'Simyacı', 'Rahip', 'Şaman',
+    'Druid', 'Ozan', 'Suikastçı', 'Okçu', 'Mızrakçı', 'Kılıç Ustası', 'Boksör', 'Güreşçi', 'Karate', 'Tekvando',
+    'Judo', 'Aikido', 'Capoeira', 'Parkur', 'Akrobasi', 'Dans', 'Müzik', 'Ritim', 'Melodi', 'Armoni',
+    'Senfoni', 'Elektro', 'Bas', 'Gitar', 'Davul', 'Piyano', 'Keman', 'Flüt', 'Trompet', 'Çan',
+    'Gong', 'Yankı', 'Fısıltı', 'Çığlık', 'Kahkaha', 'Öfke', 'Korku', 'Umut', 'Cesaret', 'Sevgi',
+    'Nefret', 'Kıskançlık', 'Gurur', 'Sabır', 'Bilgelik', 'Zeka', 'Hafıza', 'Rüya', 'Kabus', 'İllüzyon',
+    'Serap', 'Halüsinasyon', 'Hipnoz', 'Telepati', 'Telekinezi', 'Pirokinezi', 'Hidrokinezi', 'Geokinezi', 'Aerokinezi', 'Elektrokinezi',
+    'Kriyokinezi', 'Fotokinezi', 'Umbrakinezi', 'Kronokinezi', 'Biyokinezi', 'Termokinezi', 'Sonokinezi', 'Gravitokinezi', 'Magnetokinezi', 'Teknokinezi',
+    'Astral', 'Kozmik', 'Eter', 'Mana', 'Çakra', 'Ki', 'Aura', 'Ruhani', 'Kutsal', 'Lanetli',
+    'Antik', 'Kadim', 'Efsanevi', 'Mitolojik', 'Destansı', 'İlahi', 'Evrensel', 'Mutlak', 'Sıfır', 'Omega',
+    'Alfa', 'Beta', 'Gama', 'Delta', 'Epsilon', 'Zeta', 'Teta', 'Sigma'
+];
+
+const PALETTES = [
+    { c: '#38bdf8', g: '#0284c7', ic: '💠' },
+    { c: '#f43f5e', g: '#be123c', ic: '🔥' },
+    { c: '#a855f7', g: '#6b21a8', ic: '🔮' },
+    { c: '#4ade80', g: '#15803d', ic: '🌿' },
+    { c: '#facc15', g: '#a16207', ic: '⚡' },
+    { c: '#2dd4bf', g: '#0f766e', ic: '🌀' },
+    { c: '#fb923c', g: '#c2410c', ic: '☄️' },
+    { c: '#f472b6', g: '#be185d', ic: '🌸' },
+    { c: '#818cf8', g: '#4338ca', ic: '🪐' },
+    { c: '#e2e8f0', g: '#64748b', ic: '⚔️' }
+];
+const FINISHER_STYLES = ['meteor', 'tsunami', 'god_thunder', 'chaos_rift', 'odark_nova', 'abyss_eclipse', 'planet_crush', 'dragon_fist'];
+
+const ELEMENTS = [...CORE_ELEMENTS, ...SPECIAL_42_ELEMENTS];
+
+(function generateRemaining208() {
+    EXTRA_208_NAMES.forEach((name, idx) => {
+        const pal = PALETTES[idx % PALETTES.length];
+        const fStyle = FINISHER_STYLES[idx % FINISHER_STYLES.length];
+
+        // Dengeli fiyat dağılımı: Ucuz (180-500), Orta (520-1500), Pahalı (1550-5000)
+        let price;
+        if (idx < 70) {
+            price = 180 + ((idx * 19) % 321); // 180 - 500
+        } else if (idx < 145) {
+            price = 520 + ((idx * 47) % 981); // 520 - 1500
+        } else {
+            price = 1550 + ((idx * 149) % 3451); // 1550 - 5000
+        }
+
+        const scale = 1 + (price / 2600);
+        const d1 = Math.round(98 * scale);
+        const d2 = Math.round(168 * scale);
+        const d3 = Math.round(235 * scale);
+
+        const mode = idx % 4;
+        let s2, s3;
+        if (mode === 0) {
+            s2 = { name: `${name} Dalgası`, icon: '🌊', cd: 2.5, dmg: d2, type: 'wave', spd: 530, rad: 42, kb: 320, anim: 'cast2' };
+            s3 = { name: `${name} Kalkanı`, icon: '🛡️', cd: 3.6, dmg: 0, type: 'shield', dur: 3.2, red: 0.86, anim: 'guard' };
+        } else if (mode === 1) {
+            s2 = { name: `${name} Yıldırımı`, icon: '⚡', cd: 2.8, dmg: d2, type: 'strike', anim: 'cast2' };
+            s3 = { name: `${name} Lazeri`, icon: '🔦', cd: 3.8, dmg: d3, type: 'laser', rng: 730, anim: 'cast2' };
+        } else if (mode === 2) {
+            s2 = { name: `${name} Püskürtme`, icon: '🐉', cd: 2.6, dmg: d2, type: 'cone', rng: 260, anim: 'cast2' };
+            s3 = { name: `${name} Bariyeri`, icon: '🧱', cd: 3.8, dmg: 0, type: 'barrier', dur: 3.5, red: 0.88, anim: 'guard' };
+        } else {
+            s2 = { name: `${name} Işınlanması`, icon: '👤', cd: 2.9, dmg: d2, type: 'blink', anim: 'kick' };
+            s3 = { name: `Çift ${name} Topu`, icon: '☄️', cd: 3.9, dmg: d3, type: 'dual_proj', spd: 630, rad: 20, anim: 'cast2' };
+        }
+
+        ELEMENTS.push({
+            id: `el_extra_${idx + 1}`,
+            name,
+            price,
+            color: pal.c,
+            glow: pal.g,
+            icon: pal.ic,
+            finisherStyle: fStyle,
+            finisherName: `${name.toUpperCase()} MUTLAK SON VURUŞU`,
+            desc: `${name} element ustalığı: Özel atış, alan saldırısı ve savunma tekniği.`,
+            skills: [
+                { name: `${name} Küresi`, icon: pal.ic, cd: 1.05, dmg: d1, type: 'proj', spd: 720, rad: 17, kb: 220, anim: 'cast1' },
+                s2,
+                s3
+            ]
+        });
+    });
+})();
+
+// -------------------- 3. 9 RASTGELE ARKA PLAN --------------------
+const ARENAS = [
+    { id: 'original', name: '1. Oyunun Orijinal Arenası', icon: '🌌' },
+    { id: 'city', name: '2. Şehir', icon: '🏙️' },
+    { id: 'forest', name: '3. Orman', icon: '🌲' },
+    { id: 'nature', name: '4. Doğa', icon: '🏞️' },
+    { id: 'desert', name: '5. Çöl', icon: '🏜️' },
+    { id: 'arctic', name: '6. Kutup', icon: '❄️' },
+    { id: 'rainforest', name: '7. Yağmur Ormanı', icon: '🌴' },
+    { id: 'palace', name: '8. Bir Sarayın İçi', icon: '🏛️' },
+    { id: 'garden', name: '9. Çiçek Bahçesi', icon: '🌸' }
+];
+let currentArena = ARENAS[0];
+let arenaDrops = [];
+for (let i = 0; i < 65; i++) {
+    arenaDrops.push({
+        x: Math.random() * 1920,
+        y: Math.random() * 1080,
+        spd: 140 + Math.random() * 240,
+        sz: 2 + Math.random() * 3
+    });
+}
+
+// -------------------- 4. KAYIT & AYARLAR --------------------
+const DEFAULT_SAVE = {
+    coins: 250,
+    unlockedStage: 1,
+    unlockAll: false,
+    currentStage: 1,
+    equippedElement: 'none',
+    ownedElements: ['none'],
+    settings: {
+        volume: 80,
+        muted: false,
+        graphics: 'high',     // low, medium, high
+        realism: 'high',      // low, medium, high
+        mechanics: 'classic', // classic, turbo, assist
+        btnScale: 100,        // 70 - 140
+        fxRealism: 'high',    // low, medium, high
+        physics: 'normal'     // moon, normal, heavy
+    }
+};
+
+let gameState = JSON.parse(JSON.stringify(DEFAULT_SAVE));
+
+function loadSave() {
+    try {
+        const raw = localStorage.getItem('elemental_cop_adam_258_v1');
+        if (raw) {
+            const p = JSON.parse(raw);
+            gameState = {
+                ...DEFAULT_SAVE,
+                ...p,
+                settings: { ...DEFAULT_SAVE.settings, ...(p.settings || {}) }
+            };
+        }
+    } catch (e) {}
+}
+
+function writeSave() {
+    try {
+        localStorage.setItem('elemental_cop_adam_258_v1', JSON.stringify(gameState));
+    } catch (e) {}
+}
+
+// -------------------- 5. 1000 AŞAMA ZORLUK VE ÖDÜL HESAPLAYICI --------------------
+// Kolay: +50 | Normal: +100 | Zor: +200 | Boss veya Boss'un Sağ/Sol Kolu: +300
+function getStageMeta(stage) {
+    if (stage % 10 === 0) {
+        return {
+            diff: 'boss',
+            label: 'BOSS',
+            title: `👑 ${stage / 10}. BÖLÜM BOSS'U`,
+            reward: 300,
+            scale: 1.46,
+            hp: 1100 + stage * 18
+        };
+    }
+    if (stage % 5 === 0) {
+        const isRight = ((stage / 5) % 2) === 1;
+        return {
+            diff: 'boss_hand',
+            label: isRight ? "BOSS'UN SAĞ KOLU" : "BOSS'UN SOL KOLU",
+            title: isRight ? "💪 BOSS'UN SAĞ KOLU" : "🤚 BOSS'UN SOL KOLU",
+            reward: 300,
+            scale: 1.24,
+            hp: 850 + stage * 14
+        };
+    }
+    const mod = stage % 3;
+    if (mod === 1) {
+        return {
+            diff: 'easy',
+            label: 'KOLAY',
+            title: 'KOLAY RAKİP',
+            reward: 50,
+            scale: 0.96,
+            hp: 420 + stage * 9
+        };
+    }
+    if (mod === 2) {
+        return {
+            diff: 'normal',
+            label: 'NORMAL',
+            title: 'NORMAL RAKİP',
+            reward: 100,
+            scale: 1.04,
+            hp: 620 + stage * 12
+        };
+    }
+    return {
+        diff: 'hard',
+        label: 'ZOR',
+        title: 'ZOR RAKİP',
+        reward: 200,
+        scale: 1.14,
+        hp: 860 + stage * 15
+    };
+}
+
+// -------------------- 6. CANVAS & ÇÖP ADAM MOTORU --------------------
+const gameRoot = document.getElementById('game-root');
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let width = window.innerWidth;
+let height = window.innerHeight;
+let groundY = height * 0.80;
+let forceLandscape = false;
+
+function onResize() {
+    if (forceLandscape) {
+        width = window.innerHeight;
+        height = window.innerWidth;
+    } else {
+        width = window.innerWidth;
+        height = window.innerHeight;
+    }
+    canvas.width = width;
+    canvas.height = height;
+    groundY = height * 0.80;
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+function toggleLandscapeOrientation() {
+    forceLandscape = !forceLandscape;
+    if (forceLandscape) {
+        gameRoot.classList.add('force-landscape');
+    } else {
+        gameRoot.classList.remove('force-landscape');
+    }
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+    }
+    if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+    }
+    onResize();
+    showToast(forceLandscape ? '📱 Yatay ekran modu aktif!' : '📱 Normal ekran moduna dönüldü.', 'sky');
+}
+
+let screenMode = 'menu';
+let screenShake = 0;
+let hitstopTimer = 0;
+let particles = [];
+let projectiles = [];
+let effects = [];
+let groundSpikes = [];
+let chaosBeams = [];
+let clones = [];
+
+let finisherCinema = {
+    active: false,
+    attacker: null,
+    victim: null,
+    timer: 0,
+    duration: 2.35,
+    applied: false
+};
+
+const input = { left: false, right: false, jump: false };
+
+class Stickman {
+    constructor(isPlayer, elementId, maxHp, scale = 1, meta = null) {
+        this.isPlayer = isPlayer;
+        this.elementId = elementId;
+        this.element = ELEMENTS.find(e => e.id === elementId) || ELEMENTS[0];
+        this.maxHp = maxHp;
+        this.hp = maxHp;
+        this.baseScale = scale;
+        this.scale = scale;
+        this.meta = meta;
+
+        this.x = isPlayer ? width * 0.22 : width * 0.78;
+        this.y = groundY;
+        this.vx = 0;
+        this.vy = 0;
+        this.facing = isPlayer ? 1 : -1;
+        this.onGround = true;
+
+        this.walkCycle = 0;
+        this.idleTime = Math.random() * 6;
+        this.animState = 'idle';
+        this.animTimer = 0;
+        this.hurtTimer = 0;
+
+        this.cooldowns = [0, 0, 0];
+
+        // Durum efektleri & Özel Dönüşümler
+        this.burnTimer = 0;
+        this.burnTick = 0;
+        this.freezeTimer = 0;
+        this.shockTimer = 0;
+        this.shieldTimer = 0;
+        this.shieldReduce = 0;
+        this.shieldMode = 'normal';
+        this.golemTimer = 0;
+        this.isOni = false;           // Oni: Dört kollu kanatlı ve boynuzlu yaratık (savaş boyunca!)
+        this.spinjitzuTimer = 0;    // Lego Ninjago: 10sn sarı hortum (her çarpmada 50 hasar)
+        this.spinjitzuHitCd = 0;
+        this.revivedOnce = false;     // Yaşam: Ölünce 1 kez yeniden canlanma
+
+        this.aiTimer = 0.45;
+        this.aiDir = 0;
+    }
+
+    getSpeedMult() {
+        let m = gameState.settings.mechanics === 'turbo' ? 1.32 : 1.0;
+        if (this.golemTimer > 0) m *= 0.78;
+        if (this.spinjitzuTimer > 0) m *= 1.45;
+        if (this.isOni) m *= 1.15;
+        return m;
+    }
+
+    getCdMult() {
+        return gameState.settings.mechanics === 'turbo' ? 0.72 : 1.0;
+    }
+
+    update(dt, opponent) {
+        this.idleTime += dt;
+
+        for (let i = 0; i < 3; i++) {
+            if (this.cooldowns[i] > 0) this.cooldowns[i] = Math.max(0, this.cooldowns[i] - dt);
+        }
+
+        if (this.animTimer > 0) {
+            this.animTimer -= dt;
+            if (this.animTimer <= 0) {
+                this.animState = this.onGround ? (this.shieldTimer > 0 ? 'guard' : 'idle') : 'jump';
+            }
+        }
+        if (this.hurtTimer > 0) this.hurtTimer -= dt;
+        if (this.shockTimer > 0) this.shockTimer -= dt;
+
+        if (this.shieldTimer > 0) {
+            this.shieldTimer -= dt;
+            if (this.shieldTimer <= 0) {
+                this.shieldReduce = 0;
+                this.shieldMode = 'normal';
+            }
+        }
+
+        if (this.golemTimer > 0) {
+            this.golemTimer -= dt;
+            this.scale = this.baseScale * 1.45;
+        } else if (this.isOni) {
+            this.scale = this.baseScale * 1.35;
+        } else {
+            this.scale = this.baseScale;
+        }
+
+        // Lego Ninjago Spinjitzu Hortumu (10sn sürer, düşmana her çarptığında 50 hasar!)
+        if (this.spinjitzuTimer > 0) {
+            this.spinjitzuTimer -= dt;
+            if (this.spinjitzuHitCd > 0) this.spinjitzuHitCd -= dt;
+            if (Math.random() < 0.7) {
+                addParticles(this.x + (Math.random() - 0.5) * 40, this.y - Math.random() * 85, '#facc15', 2, 110);
+            }
+            if (opponent && Math.abs(opponent.x - this.x) < 62 * this.scale && Math.abs(opponent.y - this.y) < 95 && this.spinjitzuHitCd <= 0) {
+                this.spinjitzuHitCd = 0.45;
+                opponent.hurt(50, false, '#facc15', '🌪️ -50');
+                opponent.vx = Math.sign(opponent.x - this.x || 1) * 210;
+            }
+        }
+
+        // Ateş / Zehir / Isı Yanması
+        if (this.burnTimer > 0) {
+            this.burnTimer -= dt;
+            this.burnTick += dt;
+            if (Math.random() < 0.45) {
+                addParticles(this.x + (Math.random() - 0.5) * 28, this.y - 46 * this.scale, '#f97316', 1, 65);
+            }
+            if (this.burnTick >= 1.0) {
+                this.burnTick -= 1.0;
+                this.hurt(10, true, '#f97316', '🔥 -10');
+            }
+        }
+
+        if (this.freezeTimer > 0) {
+            this.freezeTimer -= dt;
+            this.vx = 0;
+            this.stepPhysics(dt);
+            return;
+        }
+
+        const spd = 315 * this.getSpeedMult();
+        if (this.isPlayer) {
+            if (input.left) {
+                this.vx = -spd;
+                this.facing = -1;
+                if (this.onGround && this.animTimer <= 0) this.animState = 'walk';
+            } else if (input.right) {
+                this.vx = spd;
+                this.facing = 1;
+                if (this.onGround && this.animTimer <= 0) this.animState = 'walk';
+            } else {
+                this.vx *= 0.72;
+                if (Math.abs(this.vx) < 12) this.vx = 0;
+                if (this.onGround && this.animTimer <= 0) {
+                    this.animState = this.shieldTimer > 0 ? 'guard' : 'idle';
+                }
+            }
+            if (input.jump && this.onGround) {
+                this.doJump();
+            }
+        } else if (opponent) {
+            this.stepAI(dt, opponent, spd);
+        }
+
+        if (Math.abs(this.vx) > 25 && this.onGround) {
+            this.walkCycle += dt * 13.5;
+        } else {
+            this.walkCycle = 0;
+        }
+
+        this.stepPhysics(dt);
+    }
+
+    doJump() {
+        if (!this.onGround) return;
+        const pSetting = gameState.settings.physics;
+        this.vy = pSetting === 'moon' ? -620 : (pSetting === 'heavy' ? -770 : -700);
+        this.onGround = false;
+        if (this.animTimer <= 0) this.animState = 'jump';
+        addParticles(this.x, this.y, '#94a3b8', 6, 95);
+    }
+
+    stepPhysics(dt) {
+        const pSetting = gameState.settings.physics;
+        const grav = pSetting === 'moon' ? 1150 : (pSetting === 'heavy' ? 2100 : 1650);
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        if (!this.onGround) this.vy += grav * dt;
+
+        if (this.y >= groundY) {
+            this.y = groundY;
+            this.vy = 0;
+            if (!this.onGround) {
+                this.onGround = true;
+                if (this.animTimer <= 0) this.animState = 'idle';
+            }
+        }
+
+        const pad = 42 * this.scale;
+        if (this.x < pad) this.x = pad;
+        if (this.x > width - pad) this.x = width - pad;
+    }
+
+    stepAI(dt, target, spd) {
+        if (target.hp > 0 && target.hp <= 100 && !finisherCinema.active && Math.random() < 0.018) {
+            triggerFinisher(false);
+            return;
+        }
+
+        const dx = target.x - this.x;
+        const dist = Math.abs(dx);
+        this.facing = dx >= 0 ? 1 : -1;
+
+        this.aiTimer -= dt;
+        if (this.aiTimer <= 0) {
+            const pace = Math.max(0.28, 0.85 - gameState.currentStage * 0.0005);
+            this.aiTimer = pace + Math.random() * 0.35;
+
+            if (this.elementId === 'none' || this.spinjitzuTimer > 0) {
+                this.aiDir = dist > 55 ? this.facing : 0;
+            } else {
+                if (dist > 370) this.aiDir = this.facing;
+                else if (dist < 120) this.aiDir = -this.facing;
+                else this.aiDir = (Math.random() - 0.5) * 2;
+            }
+
+            if (this.onGround && Math.random() < 0.16) this.doJump();
+
+            const ready = [0, 1, 2].filter(i => this.cooldowns[i] <= 0);
+            if (ready.length > 0) {
+                const pick = ready[Math.floor(Math.random() * ready.length)];
+                const sk = this.element.skills[pick];
+                if (sk.type === 'melee' && dist > 125) {
+                    this.aiDir = this.facing;
+                } else {
+                    castElementSkill(this, pick, target);
+                }
+            }
+        }
+
+        if (Math.abs(this.aiDir) > 0.2) {
+            this.vx = Math.sign(this.aiDir) * spd * 0.84;
+            if (this.onGround && this.animTimer <= 0) this.animState = 'walk';
+        } else {
+            this.vx *= 0.78;
+            if (this.onGround && this.animTimer <= 0) {
+                this.animState = this.shieldTimer > 0 ? 'guard' : 'idle';
+            }
+        }
+    }
+
+    hurt(amount, isDot = false, color = '#ef4444', customText = null) {
+        if (this.hp <= 0) return;
+
+        let dmg = amount;
+        if (!isDot && this.shieldTimer > 0) {
+            dmg = Math.round(dmg * (1 - this.shieldReduce));
+            addTextEffect(this.x, this.y - 98 * this.scale, '🛡️ BLOK', '#38bdf8');
+        }
+        if (!isDot && (this.golemTimer > 0 || this.isOni)) {
+            dmg = Math.round(dmg * 0.68);
+        }
+
+        this.hp = Math.max(0, this.hp - dmg);
+
+        // YAŞAM ELEMENTİ ÖZEL GÜCÜ: Ölünce 1 kez +450 Can ile yeniden dirilir!
+        if (this.hp <= 0 && (this.elementId === 'yasam' || this.element.hasAutoRevive) && !this.revivedOnce) {
+            this.revivedOnce = true;
+            this.hp = Math.min(this.maxHp, 450);
+            addParticles(this.x, this.y - 50 * this.scale, '#4ade80', 36, 220);
+            addTextEffect(this.x, this.y - 125 * this.scale, '💚 YENİDEN DOĞDU (+450)!', '#4ade80');
+            return;
+        }
+
+        if (!isDot) {
+            this.hurtTimer = 0.22;
+            if (gameState.settings.realism !== 'low') {
+                screenShake = Math.min(18, screenShake + dmg * 0.045);
+                if (gameState.settings.realism === 'high' && dmg >= 150) {
+                    hitstopTimer = 0.035;
+                }
+            }
+        }
+
+        addTextEffect(
+            this.x + (Math.random() - 0.5) * 24,
+            this.y - 84 * this.scale,
+            customText || `-${dmg}`,
+            color
+        );
+        addParticles(this.x, this.y - 48 * this.scale, color, isDot ? 2 : 10, 145);
+    }
+
+    draw(c) {
+        c.save();
+        const s = this.scale;
+        const x = this.x;
+        const y = this.y;
+        const dir = this.facing;
+
+        // Zemin gölgesi
+        c.fillStyle = 'rgba(0,0,0,0.45)';
+        c.beginPath();
+        c.ellipse(x, groundY + 3, 24 * s, 6 * s, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // LEGO NINJAGO SPINJITZU SARI HORTUM ÇİZİMİ
+        if (this.spinjitzuTimer > 0) {
+            c.save();
+            const spinT = this.idleTime * 22;
+            for (let ring = 0; ring < 7; ring++) {
+                const ry = y - 10 - ring * 14 * s;
+                const rw = (14 + ring * 5.5) * s + Math.sin(spinT + ring) * 5;
+                c.strokeStyle = ring % 2 === 0 ? '#facc15' : '#fef08a';
+                c.lineWidth = 4.5 * s;
+                c.beginPath();
+                c.ellipse(x, ry, rw, 7 * s, 0, 0, Math.PI * 2);
+                c.stroke();
+            }
+            c.restore();
+        }
+
+        // Element Aurası
+        if (gameState.settings.graphics !== 'low' && this.elementId !== 'none') {
+            const pulse = 1 + Math.sin(this.idleTime * 5) * 0.08;
+            const g = c.createRadialGradient(x, y - 50 * s, 4 * s, x, y - 50 * s, 56 * s * pulse);
+            g.addColorStop(0, this.element.color + '44');
+            g.addColorStop(1, 'transparent');
+            c.fillStyle = g;
+            c.beginPath();
+            c.arc(x, y - 50 * s, 56 * s * pulse, 0, Math.PI * 2);
+            c.fill();
+        }
+
+        const breath = Math.sin(this.idleTime * 4) * 2.5 * s;
+        const hurtShift = this.hurtTimer > 0 ? -dir * 8 * s : 0;
+
+        const hipX = x + hurtShift;
+        const hipY = y - 42 * s + breath * 0.5;
+        const shX = hipX + (this.animState === 'punch' ? dir * 10 * s : 0);
+        const shY = hipY - 36 * s + breath;
+        const hdX = shX + (this.animState === 'guard' ? -dir * 3 * s : dir * 2 * s);
+        const hdY = shY - 16 * s;
+
+        const col = this.hurtTimer > 0 ? '#ffffff' : (this.golemTimer > 0 ? '#d97706' : (this.isOni ? '#ef4444' : this.element.color));
+        c.strokeStyle = col;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        c.lineWidth = (this.golemTimer > 0 ? 8.5 : (this.isOni ? 6.5 : 5)) * s;
+
+        if (gameState.settings.graphics === 'high') {
+            c.shadowColor = this.element.glow;
+            c.shadowBlur = 12;
+        }
+
+        // ONİ KANATLARI (Sırtından çıkan dev iblis kanatları)
+        if (this.isOni) {
+            c.save();
+            const flap = Math.sin(this.idleTime * 8) * 12 * s;
+            c.fillStyle = 'rgba(153, 27, 27, 0.78)';
+            c.strokeStyle = '#fca5a5';
+            c.lineWidth = 2 * s;
+            // Sol/Arka kanat
+            c.beginPath();
+            c.moveTo(shX, shY + 4 * s);
+            c.lineTo(shX - dir * 56 * s, shY - 34 * s + flap);
+            c.lineTo(shX - dir * 42 * s, shY + 18 * s);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            // Ön kanat
+            c.beginPath();
+            c.moveTo(shX, shY + 4 * s);
+            c.lineTo(shX - dir * 38 * s, shY - 46 * s - flap);
+            c.lineTo(shX - dir * 24 * s, shY + 14 * s);
+            c.closePath();
+            c.fill();
+            c.stroke();
+            c.restore();
+        }
+
+        // Boss / Sağ-Sol Kol Pelerini
+        if (this.meta && (this.meta.diff === 'boss' || this.meta.diff === 'boss_hand')) {
+            c.save();
+            c.fillStyle = this.meta.diff === 'boss' ? '#dc2626' : '#7c3aed';
+            c.beginPath();
+            c.moveTo(shX, shY);
+            const wave = Math.sin(this.idleTime * 6) * 8 * s;
+            c.lineTo(shX - dir * 34 * s, y - 8 * s + wave);
+            c.lineTo(shX - dir * 12 * s, y - 5 * s);
+            c.closePath();
+            c.fill();
+            c.restore();
+        }
+
+        // Bacaklar
+        let lFootX, lFootY, rFootX, rFootY, lKneeX, lKneeY, rKneeX, rKneeY;
+        if (this.animState === 'kick') {
+            lFootX = hipX - dir * 12 * s;
+            lFootY = y;
+            lKneeX = hipX - dir * 8 * s;
+            lKneeY = hipY + 20 * s;
+
+            rFootX = hipX + dir * 48 * s;
+            rFootY = hipY - 18 * s;
+            rKneeX = hipX + dir * 24 * s;
+            rKneeY = hipY - 12 * s;
+        } else if (!this.onGround) {
+            lFootX = hipX - 14 * s;
+            lFootY = hipY + 26 * s;
+            lKneeX = hipX - 18 * s;
+            lKneeY = hipY + 12 * s;
+
+            rFootX = hipX + 16 * s;
+            rFootY = hipY + 22 * s;
+            rKneeX = hipX + 20 * s;
+            rKneeY = hipY + 8 * s;
+        } else if (this.animState === 'walk') {
+            const sw = Math.sin(this.walkCycle) * 20 * s;
+            const liftL = Math.max(0, -Math.cos(this.walkCycle)) * 10 * s;
+            const liftR = Math.max(0, Math.cos(this.walkCycle)) * 10 * s;
+
+            lFootX = hipX + sw;
+            lFootY = y - liftL;
+            lKneeX = (hipX + lFootX) * 0.5 + dir * 6 * s;
+            lKneeY = (hipY + lFootY) * 0.5 - 3 * s;
+
+            rFootX = hipX - sw;
+            rFootY = y - liftR;
+            rKneeX = (hipX + rFootX) * 0.5 + dir * 6 * s;
+            rKneeY = (hipY + rFootY) * 0.5 - 3 * s;
+        } else {
+            lFootX = hipX - 13 * s;
+            lFootY = y;
+            lKneeX = hipX - 11 * s;
+            lKneeY = hipY + 21 * s;
+
+            rFootX = hipX + 13 * s;
+            rFootY = y;
+            rKneeX = hipX + 12 * s;
+            rKneeY = hipY + 21 * s;
+        }
+
+        c.beginPath();
+        c.moveTo(hipX, hipY);
+        c.lineTo(lKneeX, lKneeY);
+        c.lineTo(lFootX, lFootY);
+        c.moveTo(hipX, hipY);
+        c.lineTo(rKneeX, rKneeY);
+        c.lineTo(rFootX, rFootY);
+        c.stroke();
+
+        // Gövde
+        c.beginPath();
+        c.moveTo(hipX, hipY);
+        c.lineTo(shX, shY);
+        c.stroke();
+
+        // Kafa
+        c.fillStyle = '#0f172a';
+        c.beginPath();
+        c.arc(hdX, hdY, 12 * s, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+
+        // Göz
+        c.fillStyle = this.isOni ? '#facc15' : this.element.color;
+        c.beginPath();
+        c.arc(hdX + dir * 5 * s, hdY - 2 * s, 2.5 * s, 0, Math.PI * 2);
+        c.fill();
+
+        // ONİ BOYNUZLARI (Kafadan çıkan kavisli ikiz boynuzlar)
+        if (this.isOni) {
+            c.strokeStyle = '#fef2f2';
+            c.lineWidth = 3.5 * s;
+            c.beginPath();
+            c.moveTo(hdX - 6 * s, hdY - 9 * s);
+            c.quadraticCurveTo(hdX - 16 * s, hdY - 26 * s, hdX - 4 * s, hdY - 30 * s);
+            c.moveTo(hdX + 6 * s, hdY - 9 * s);
+            c.quadraticCurveTo(hdX + 16 * s, hdY - 26 * s, hdX + 4 * s, hdY - 30 * s);
+            c.stroke();
+            c.strokeStyle = col;
+            c.lineWidth = 6.5 * s;
+        }
+
+        // Boss Tacı
+        if (this.meta && this.meta.diff === 'boss') {
+            c.fillStyle = '#facc15';
+            c.beginPath();
+            c.moveTo(hdX - 10 * s, hdY - 10 * s);
+            c.lineTo(hdX - 6 * s, hdY - 22 * s);
+            c.lineTo(hdX, hdY - 13 * s);
+            c.lineTo(hdX + 6 * s, hdY - 22 * s);
+            c.lineTo(hdX + 10 * s, hdY - 10 * s);
+            c.closePath();
+            c.fill();
+        }
+
+        // Kollar (2 normal kol + Oni ise ekstra 2 kol daha = 4 KOL!)
+        let h1X, h1Y, e1X, e1Y, h2X, h2Y, e2X, e2Y;
+        if (this.animState === 'punch') {
+            h1X = shX + dir * 44 * s;
+            h1Y = shY + 2 * s;
+            e1X = shX + dir * 22 * s;
+            e1Y = shY + 2 * s;
+
+            h2X = shX - dir * 8 * s;
+            h2Y = shY + 12 * s;
+            e2X = shX - dir * 14 * s;
+            e2Y = shY + 6 * s;
+        } else if (this.animState === 'guard' || this.shieldTimer > 0) {
+            h1X = shX + dir * 16 * s;
+            h1Y = hdY - 2 * s;
+            e1X = shX + dir * 18 * s;
+            e1Y = shY + 12 * s;
+
+            h2X = shX + dir * 12 * s;
+            h2Y = hdY + 3 * s;
+            e2X = shX + dir * 14 * s;
+            e2Y = shY + 14 * s;
+        } else if (this.animState === 'raise_hands') {
+            h1X = shX - 14 * s;
+            h1Y = hdY - 28 * s;
+            e1X = shX - 18 * s;
+            e1Y = shY - 12 * s;
+
+            h2X = shX + 14 * s;
+            h2Y = hdY - 28 * s;
+            e2X = shX + 18 * s;
+            e2Y = shY - 12 * s;
+
+            c.save();
+            c.strokeStyle = '#e9d5ff';
+            c.lineWidth = 2 * s;
+            for (let k = 0; k < 4; k++) {
+                c.beginPath();
+                c.moveTo(h1X, h1Y);
+                c.lineTo(h1X + (Math.random() - 0.5) * 26 * s, h1Y - Math.random() * 24 * s);
+                c.moveTo(h2X, h2Y);
+                c.lineTo(h2X + (Math.random() - 0.5) * 26 * s, h2Y - Math.random() * 24 * s);
+                c.stroke();
+            }
+            c.restore();
+        } else if (this.animState === 'right_hand_up') {
+            h1X = shX + dir * 10 * s;
+            h1Y = hdY - 32 * s;
+            e1X = shX + dir * 12 * s;
+            e1Y = shY - 14 * s;
+
+            h2X = shX - dir * 10 * s;
+            h2Y = shY + 24 * s;
+            e2X = shX - dir * 8 * s;
+            e2Y = shY + 12 * s;
+        } else if (this.animState === 'cast1') {
+            h1X = shX + dir * 40 * s;
+            h1Y = shY - 4 * s;
+            e1X = shX + dir * 20 * s;
+            e1Y = shY - 2 * s;
+
+            h2X = shX - dir * 16 * s;
+            h2Y = shY + 14 * s;
+            e2X = shX - dir * 10 * s;
+            e2Y = shY + 8 * s;
+        } else if (this.animState === 'cast2') {
+            h1X = shX + dir * 42 * s;
+            h1Y = shY - 6 * s;
+            e1X = shX + dir * 21 * s;
+            e1Y = shY - 4 * s;
+
+            h2X = shX + dir * 40 * s;
+            h2Y = shY + 8 * s;
+            e2X = shX + dir * 20 * s;
+            e2Y = shY + 8 * s;
+        } else {
+            const armSw = this.animState === 'walk' ? -Math.sin(this.walkCycle) * 16 * s : Math.sin(this.idleTime * 3) * 3 * s;
+            h1X = shX + armSw;
+            h1Y = shY + 28 * s;
+            e1X = shX + armSw * 0.5 - dir * 4 * s;
+            e1Y = shY + 15 * s;
+
+            h2X = shX - armSw;
+            h2Y = shY + 28 * s;
+            e2X = shX - armSw * 0.5 - dir * 4 * s;
+            e2Y = shY + 15 * s;
+        }
+
+        c.beginPath();
+        c.moveTo(shX, shY);
+        c.lineTo(e1X, e1Y);
+        c.lineTo(h1X, h1Y);
+        c.moveTo(shX, shY);
+        c.lineTo(e2X, e2Y);
+        c.lineTo(h2X, h2Y);
+        c.stroke();
+
+        // ONİ EKSTRA 2 KOLU (Toplam 4 Kol!)
+        if (this.isOni) {
+            const midY = (shY + hipY) * 0.5;
+            c.beginPath();
+            c.moveTo(shX, midY);
+            c.lineTo(shX + dir * 22 * s, midY - 6 * s);
+            c.lineTo(shX + dir * 40 * s, midY - 14 * s);
+            c.moveTo(shX, midY);
+            c.lineTo(shX - dir * 18 * s, midY - 4 * s);
+            c.lineTo(shX - dir * 34 * s, midY + 10 * s);
+            c.stroke();
+        }
+
+        // Kalkan / Taş Duvar / Yansıtma Kalkanı / Kaos Portalı
+        if (this.shieldTimer > 0) {
+            c.strokeStyle = this.element.color;
+            c.fillStyle = this.element.color + '33';
+            c.lineWidth = 3 * s;
+            if (this.shieldMode === 'barrier') {
+                const bx = x + dir * 38 * s;
+                c.fillRect(bx - 7 * s, y - 96 * s, 14 * s, 96 * s);
+                c.strokeRect(bx - 7 * s, y - 96 * s, 14 * s, 96 * s);
+            } else if (this.shieldMode === 'chaos_portal') {
+                const px = x + dir * 44 * s;
+                c.beginPath();
+                c.ellipse(px, y - 50 * s, 14 * s, 44 * s, 0, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+            } else {
+                c.beginPath();
+                c.arc(x, y - 50 * s, 56 * s, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+            }
+        }
+
+        // Donma Efekti
+        if (this.freezeTimer > 0) {
+            c.fillStyle = 'rgba(103, 232, 249, 0.45)';
+            c.strokeStyle = '#cffafe';
+            c.lineWidth = 2;
+            c.fillRect(x - 28 * s, y - 102 * s, 56 * s, 102 * s);
+            c.strokeRect(x - 28 * s, y - 102 * s, 56 * s, 102 * s);
+        }
+
+        // Yıldırım Çarpılma İskelet Parlaması
+        if (this.shockTimer > 0) {
+            c.strokeStyle = '#fef08a';
+            c.lineWidth = 2.5;
+            for (let i = 0; i < 4; i++) {
+                c.beginPath();
+                c.moveTo(x + (Math.random() - 0.5) * 38, y - 95 * s);
+                c.lineTo(x + (Math.random() - 0.5) * 48, y - 50 * s);
+                c.lineTo(x + (Math.random() - 0.5) * 38, y);
+                c.stroke();
+            }
+        }
+
+        c.restore();
+    }
+}
+
+// -------------------- 7. ÖZEL ELEMENT GÜÇLERİ & KURAL UYGULAYICI --------------------
+let player = null;
+let enemy = null;
+let battleOver = false;
+
+function castElementSkill(caster, idx, target) {
+    if (!caster || !target || battleOver || finisherCinema.active) return;
+    if (caster.freezeTimer > 0) return;
+
+    const sk = caster.element.skills[idx];
+    if (!sk || caster.cooldowns[idx] > 0) return;
+
+    caster.cooldowns[idx] = sk.cd * caster.getCdMult();
+    caster.animState = sk.anim || 'cast1';
+    caster.animTimer = 0.42;
+
+    // ATEŞ KURALI: Tüm ateş güçleri kullanılınca bizi 10sn yakar, her saniye 10 hasar alırız!
+    if (caster.elementId === 'fire' || caster.element.selfBurn10s) {
+        caster.burnTimer = 10.0;
+        caster.burnTick = 0;
+        addTextEffect(caster.x, caster.y - 118 * caster.scale, '🔥 10sn YANIYORSUN (10/sn)!', '#f97316');
+    }
+
+    SoundFX.play(caster.elementId);
+
+    const dir = (gameState.settings.mechanics === 'assist' && caster.isPlayer)
+        ? (target.x >= caster.x ? 1 : -1)
+        : caster.facing;
+    caster.facing = dir;
+
+    const physMult = gameState.settings.physics === 'heavy' ? 1.25 : 1.0;
+    const dmg = Math.round(sk.dmg * (caster.golemTimer > 0 ? 1.45 : (caster.isOni ? 1.35 : 1.0)));
+    const sx = caster.x + dir * 35 * caster.scale;
+    const sy = caster.y - 58 * caster.scale;
+
+    if (sk.type === 'melee') {
+        caster.vx = dir * 250;
+        const reach = (sk.anim === 'kick' ? 115 : 95) * caster.scale;
+        addParticles(sx, sy, caster.element.color, 8, 120);
+        if (Math.abs(target.x - caster.x) <= reach && Math.abs(target.y - caster.y) < 90) {
+            applyHit(caster, target, dmg, sk, dir);
+        }
+    } else if (sk.type === 'shield' || sk.type === 'barrier') {
+        caster.shieldTimer = sk.dur;
+        caster.shieldReduce = sk.red;
+        caster.shieldMode = sk.type === 'barrier' ? 'barrier' : 'normal';
+        addParticles(caster.x, caster.y - 50 * caster.scale, caster.element.color, 16, 115);
+    } else if (sk.type === 'reflect_shield') {
+        caster.shieldTimer = sk.dur;
+        caster.shieldReduce = 1.0;
+        caster.shieldMode = 'reflect';
+        addTextEffect(caster.x, caster.y - 110 * caster.scale, '🪞 YANSITICI KALKAN!', '#d8b4fe');
+    } else if (sk.type === 'chaos_portal') {
+        caster.shieldTimer = sk.dur;
+        caster.shieldReduce = 1.0;
+        caster.shieldMode = 'chaos_portal';
+        addTextEffect(caster.x, caster.y - 110 * caster.scale, '🌀 KAOS PORTALI AÇILDI!', '#f43f5e');
+    } else if (sk.type === 'chaos_beam10') {
+        chaosBeams.push({
+            owner: caster,
+            target: target,
+            timer: 10.0,
+            tick: 0,
+            dmgPerSec: 28
+        });
+        addTextEffect(caster.x, caster.y - 115 * caster.scale, '🔴 10sn KAOS LAZERİ!', '#f43f5e');
+    } else if (sk.type === 'chaos_spike') {
+        addParticles(caster.x, caster.y - 50 * caster.scale, '#f43f5e', 18, 150);
+        caster.x = Math.max(45, Math.min(width - 45, target.x - target.facing * 68));
+        caster.facing = target.x >= caster.x ? 1 : -1;
+        effects.push({
+            type: 'chaos_spike',
+            x: caster.x + caster.facing * 24,
+            y: caster.y - 55 * caster.scale,
+            dir: caster.facing,
+            timer: 0.45,
+            maxTimer: 0.45
+        });
+        applyHit(caster, target, 320, sk, caster.facing);
+    } else if (sk.type === 'odark_freeze') {
+        target.freezeTimer = sk.freeze || 3.0;
+        target.vx = 0;
+        addTextEffect(target.x, target.y - 115 * target.scale, '🧊 DONDURULDU!', '#67e8f9');
+        applyHit(caster, target, sk.dmg, sk, dir);
+    } else if (sk.type === 'odark_orb') {
+        caster.animState = 'raise_hands';
+        caster.animTimer = 0.55;
+        projectiles.push({
+            owner: caster,
+            target: target,
+            x: caster.x,
+            y: caster.y - 135 * caster.scale,
+            vx: dir * 540,
+            rad: 36,
+            dmg: 450,
+            color: '#d8b4fe',
+            glow: '#9333ea',
+            kb: 380 * physMult,
+            life: 2.8
+        });
+    } else if (sk.type === 'galaxy_orb') {
+        caster.animState = 'raise_hands';
+        caster.animTimer = 0.55;
+        projectiles.push({
+            owner: caster,
+            target: target,
+            x: caster.x,
+            y: caster.y - 125 * caster.scale,
+            vx: dir * 560,
+            rad: 34,
+            dmg: 380,
+            color: '#818cf8',
+            glow: '#4f46e5',
+            isGalaxy: true,
+            kb: 420 * physMult,
+            life: 2.8
+        });
+    } else if (sk.type === 'crystal_20') {
+        // KRISTAL ÖZEL GÜCÜ: Havada 20 tane kristal belirir ve hepsini düşmana atar!
+        caster.animState = 'raise_hands';
+        caster.animTimer = 0.6;
+        addTextEffect(caster.x, caster.y - 125 * caster.scale, '💎 20 KRİSTAL YAĞMURU!', '#e879f9');
+        for (let k = 0; k < 20; k++) {
+            setTimeout(() => {
+                if (!battleOver && caster && target) {
+                    const offsetX = (Math.random() - 0.5) * 90;
+                    const offsetY = 95 + Math.random() * 85;
+                    const px = caster.x + offsetX;
+                    const py = caster.y - offsetY;
+                    const angle = Math.atan2((target.y - 50) - py, target.x - px);
+                    projectiles.push({
+                        owner: caster,
+                        target: target,
+                        x: px,
+                        y: py,
+                        vx: Math.cos(angle) * 860,
+                        vy: Math.sin(angle) * 860,
+                        rad: 9,
+                        dmg: 16,
+                        color: '#e879f9',
+                        glow: '#c026d3',
+                        kb: 30,
+                        life: 1.8
+                    });
+                }
+            }, k * 45);
+        }
+    } else if (sk.type === 'spinjitzu_10s') {
+        // LEGO NINJAGO ÖZEL GÜCÜ: Sarı hortum olur, 10sn sürer, her çarpmada 50 hasar!
+        caster.spinjitzuTimer = 10.0;
+        caster.spinjitzuHitCd = 0;
+        addTextEffect(caster.x, caster.y - 125 * caster.scale, '🌪️ SPINJITZU HORTUMU (10sn)!', '#facc15');
+    } else if (sk.type === 'oni_transform') {
+        // ONİ ÖZEL GÜCÜ: Dört kollu, kanatlı ve boynuzlu Oni yaratığına dönüşür (savaş boyunca!)
+        caster.isOni = true;
+        addParticles(caster.x, caster.y - 60 * caster.scale, '#dc2626', 42, 230);
+        addTextEffect(caster.x, caster.y - 135 * caster.scale, '👹 4 KOLLU KANATLI ONİ!', '#ef4444');
+        if (Math.abs(target.x - caster.x) < 160) {
+            applyHit(caster, target, dmg, sk, dir);
+        }
+    } else if (sk.type === 'copy_enemy') {
+        // KEHRİBAR ÖZEL GÜCÜ: Karşı kısımla aynı güce sahip olur!
+        const copied = target.element;
+        caster.element = copied;
+        caster.elementId = copied.id;
+        addParticles(caster.x, caster.y - 55 * caster.scale, '#f59e0b', 30, 180);
+        addTextEffect(caster.x, caster.y - 125 * caster.scale, `🟠 ${copied.name.toUpperCase()} KOPYALANDI!`, '#f59e0b');
+        if (caster.isPlayer) {
+            document.getElementById('player-hud-label').textContent = `${copied.icon} ${copied.name} (Kehribar):`;
+            for (let i = 0; i < 3; i++) {
+                document.getElementById(`skill-icon-${i + 1}`).textContent = copied.skills[i].icon;
+                document.getElementById(`skill-name-${i + 1}`).textContent = copied.skills[i].name;
+            }
+        }
+        applyHit(caster, target, 150, sk, dir);
+    } else if (sk.type === 'spawn_clone') {
+        // KLON / TEKNOLOJİ ÖZEL GÜCÜ: Savaşçı klon çağırır
+        clones.push({
+            owner: caster,
+            target: target,
+            x: caster.x + dir * 45,
+            y: groundY,
+            timer: sk.dur || 6.5,
+            atkCd: 0.4,
+            color: caster.element.color
+        });
+        addTextEffect(caster.x, caster.y - 120 * caster.scale, '👥 KLON ÇAĞRILDI!', caster.element.color);
+    } else if (sk.type === 'heal_self') {
+        caster.hp = Math.min(caster.maxHp, caster.hp + sk.dmg);
+        addParticles(caster.x, caster.y - 50 * caster.scale, '#4ade80', 22, 140);
+        addTextEffect(caster.x, caster.y - 115 * caster.scale, `💚 +${sk.dmg} CAN`, '#4ade80');
+    } else if (sk.type === 'speed_blitz') {
+        // HIZ / REFLEKS: Işık hızında düşmanın her tarafında belirip vurur!
+        addTextEffect(target.x, target.y - 120 * target.scale, '⚡ IŞIK HIZI KOMBO!', '#fef08a');
+        for (let k = 0; k < 4; k++) {
+            setTimeout(() => {
+                if (!battleOver && caster && target) {
+                    const side = k % 2 === 0 ? -55 : 55;
+                    caster.x = Math.max(45, Math.min(width - 45, target.x + side));
+                    caster.facing = target.x >= caster.x ? 1 : -1;
+                    caster.animState = k % 2 === 0 ? 'punch' : 'kick';
+                    caster.animTimer = 0.2;
+                    target.hurt(Math.round(dmg / 4), false, '#fef08a');
+                }
+            }, k * 110);
+        }
+    } else if (sk.type === 'dark_spikes4') {
+        for (let k = 0; k < 4; k++) {
+            groundSpikes.push({
+                owner: caster,
+                target: target,
+                x: sx + dir * (65 + k * 75),
+                maxH: 55 + k * 28,
+                curH: 0,
+                dmg: 70,
+                hit: false,
+                delay: k * 0.12,
+                timer: 0.9
+            });
+        }
+    } else if (sk.type === 'dark_triple') {
+        for (let k = 0; k < 3; k++) {
+            setTimeout(() => {
+                if (!battleOver && caster && target) {
+                    projectiles.push({
+                        owner: caster,
+                        target: target,
+                        x: caster.x + caster.facing * 35,
+                        y: caster.y - 56 * caster.scale,
+                        vx: caster.facing * 720,
+                        rad: 15,
+                        dmg: 40,
+                        color: '#64748b',
+                        glow: '#0f172a',
+                        kb: 140,
+                        life: 2.2
+                    });
+                }
+            }, k * 160);
+        }
+    } else if (sk.type === 'dark_portal_laser') {
+        caster.animState = 'right_hand_up';
+        caster.animTimer = 0.55;
+        const tx = target.x;
+        effects.push({
+            type: 'dark_portal_laser',
+            x: tx,
+            timer: 0.55,
+            maxTimer: 0.55
+        });
+        addParticles(tx, groundY - 20, '#94a3b8', 26, 200);
+        if (Math.abs(target.x - tx) < 88) {
+            applyHit(caster, target, 380, sk, dir);
+        }
+    } else if (sk.type === 'golem') {
+        caster.golemTimer = sk.dur;
+        addParticles(caster.x, caster.y - 50 * caster.scale, '#ca8a04', 26, 175);
+        addTextEffect(caster.x, caster.y - 122 * caster.scale, '🗿 TAŞ GOLEMİ!', '#facc15');
+        if (Math.abs(target.x - caster.x) <= 135) {
+            applyHit(caster, target, dmg, sk, dir);
+        }
+    } else if (sk.type === 'blink') {
+        addParticles(caster.x, caster.y - 50 * caster.scale, caster.element.color, 18, 140);
+        caster.x = Math.max(45, Math.min(width - 45, target.x - target.facing * 65));
+        caster.facing = target.x >= caster.x ? 1 : -1;
+        applyHit(caster, target, dmg, sk, caster.facing);
+    } else if (sk.type === 'proj' || sk.type === 'wave' || sk.type === 'dual_proj') {
+        const count = sk.type === 'dual_proj' ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+            projectiles.push({
+                owner: caster,
+                target: target,
+                x: sx + k * dir * 24,
+                y: sk.type === 'wave' ? groundY - 28 : sy + (count === 2 ? (k === 0 ? -10 : 12) : 0),
+                vx: dir * sk.spd,
+                vy: 0,
+                rad: sk.rad,
+                dmg: dmg,
+                color: caster.element.color,
+                glow: caster.element.glow,
+                isWave: sk.type === 'wave',
+                burn: sk.burn || false,
+                shock: sk.shock || 0,
+                kb: (sk.kb || 180) * physMult,
+                life: 2.5
+            });
+        }
+    } else if (sk.type === 'cone') {
+        effects.push({
+            type: 'cone', x: sx, y: sy, dir, rng: sk.rng,
+            color: caster.element.color, timer: 0.34, maxTimer: 0.34
+        });
+        addParticles(sx + dir * 75, sy, caster.element.color, 20, 210);
+        const d = (target.x - caster.x) * dir;
+        if (d >= -15 && d <= sk.rng) {
+            applyHit(caster, target, dmg, sk, dir);
+        }
+    } else if (sk.type === 'strike') {
+        const tx = target.x;
+        effects.push({
+            type: 'strike', x: tx, color: caster.element.color,
+            timer: 0.38, maxTimer: 0.38
+        });
+        addParticles(tx, groundY - 20, caster.element.color, 24, 195);
+        if (Math.abs(target.x - tx) < 82) {
+            applyHit(caster, target, dmg, sk, dir);
+        }
+    } else if (sk.type === 'laser') {
+        effects.push({
+            type: 'laser', x: sx, y: sy, dir, rng: sk.rng,
+            color: caster.element.color, timer: 0.40, maxTimer: 0.40
+        });
+        const d = (target.x - caster.x) * dir;
+        if (d >= 0 && d <= sk.rng && Math.abs(target.y - caster.y) < 95) {
+            applyHit(caster, target, dmg, sk, dir);
+        }
+    }
+}
+
+function applyHit(caster, target, dmg, sk, dir) {
+    target.hurt(dmg, false, caster.element.color);
+    target.vx = dir * (sk.kb || 160);
+
+    // YILDIRIM KURALI: Hem hasar verir hem adam çarpılır ve +150 ekstra hasar alır!
+    const shockBonus = (caster.elementId === 'lightning' || (sk.shock && sk.shock > 0)) ? (sk.shock || 150) : 0;
+    if (shockBonus > 0) {
+        target.shockTimer = 0.65;
+        SoundFX.play('lightning');
+        setTimeout(() => {
+            if (target && target.hp > 0 && !battleOver) {
+                target.hurt(shockBonus, false, '#facc15', `⚡ ÇARPILDI -${shockBonus}!`);
+            }
+        }, 110);
+    }
+
+    if (sk.burn) {
+        target.burnTimer = 10.0;
+        target.burnTick = 0;
+        addTextEffect(target.x, target.y - 115 * target.scale, '🔥 YANIYOR!', '#f97316');
+    }
+}
+
+// -------------------- 8. SİNEMATİK SON VURUŞ (FINISHER) SİSTEMİ --------------------
+function triggerFinisher(isPlayerAttacker) {
+    if (battleOver || finisherCinema.active || !player || !enemy) return;
+    const attacker = isPlayerAttacker ? player : enemy;
+    const victim = isPlayerAttacker ? enemy : player;
+
+    if (victim.hp <= 0 || victim.hp > 100) return;
+
+    finisherCinema = {
+        active: true,
+        attacker,
+        victim,
+        timer: 0,
+        duration: 2.4,
+        applied: false
+    };
+
+    SoundFX.play('finisher');
+    document.getElementById('cinema-banner').textContent = `⚡ ${attacker.element.finisherName} ⚡`;
+    document.getElementById('cinema-sub').textContent = isPlayerAttacker ? 'OYUNCU BİTİRİCİ TEKNİĞİ' : 'RAKİP BİTİRİCİ TEKNİĞİ';
+    document.getElementById('cinema-top').style.height = '44px';
+    document.getElementById('cinema-bottom').style.height = '44px';
+    document.getElementById('btn-finisher').classList.add('hidden');
+}
+
+function updateAndDrawFinisher(c, dt) {
+    finisherCinema.timer += dt;
+    const t = finisherCinema.timer / finisherCinema.duration;
+    const att = finisherCinema.attacker;
+    const vic = finisherCinema.victim;
+
+    c.save();
+    c.fillStyle = `rgba(2, 6, 23, ${Math.min(0.68, t * 1.4)})`;
+    c.fillRect(0, 0, width, height);
+
+    att.animState = 'raise_hands';
+    vic.hurtTimer = 0.2;
+
+    const style = att.element.finisherStyle || 'meteor';
+    const col = att.element.color;
+
+    if (style === 'meteor' || style === 'planet_crush') {
+        const my = Math.min(groundY - 40, -100 + t * (groundY + 140));
+        c.fillStyle = col;
+        c.shadowColor = att.element.glow;
+        c.shadowBlur = 35;
+        c.beginPath();
+        c.arc(vic.x, my, 65, 0, Math.PI * 2);
+        c.fill();
+    } else if (style === 'tsunami') {
+        const wx = att.x + (vic.x - att.x) * Math.min(1, t * 1.3);
+        c.fillStyle = '#38bdf8aa';
+        c.beginPath();
+        c.arc(wx, groundY, 125, Math.PI, 0);
+        c.fill();
+    } else if (style === 'god_thunder' || style === 'abyss_eclipse') {
+        c.fillStyle = col;
+        c.fillRect(vic.x - 45, 0, 90, groundY);
+        c.fillStyle = '#ffffff';
+        c.fillRect(vic.x - 16, 0, 32, groundY);
+    } else {
+        c.strokeStyle = col;
+        c.lineWidth = 10;
+        for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI + t * 4;
+            c.beginPath();
+            c.moveTo(vic.x - Math.cos(ang) * 140, vic.y - 50 - Math.sin(ang) * 140);
+            c.lineTo(vic.x + Math.cos(ang) * 140, vic.y - 50 + Math.sin(ang) * 140);
+            c.stroke();
+        }
+    }
+
+    if (t >= 0.65 && !finisherCinema.applied) {
+        finisherCinema.applied = true;
+        screenShake = 28;
+        addParticles(vic.x, vic.y - 50, col, 48, 280);
+        addTextEffect(vic.x, vic.y - 120, '💥 SON VURUŞ K.O!', '#facc15');
+        vic.hp = 0;
+    }
+
+    c.restore();
+
+    if (finisherCinema.timer >= finisherCinema.duration) {
+        finisherCinema.active = false;
+        document.getElementById('cinema-top').style.height = '0px';
+        document.getElementById('cinema-bottom').style.height = '0px';
+        finishBattle(att.isPlayer);
+    }
+}
+
+// -------------------- 9. 9 ARKA PLAN ÇİZİCİSİ --------------------
+function drawRandomArenaBackground(c, dt) {
+    const id = currentArena.id;
+
+    if (id === 'city') {
+        const g = c.createLinearGradient(0, 0, 0, groundY);
+        g.addColorStop(0, '#020617');
+        g.addColorStop(1, '#1e1b4b');
+        c.fillStyle = g;
+        c.fillRect(0, 0, width, groundY);
+        for (let i = 0; i < 12; i++) {
+            const bx = (i / 12) * width;
+            const bw = width / 11;
+            const bh = 110 + ((i * 53) % 160);
+            c.fillStyle = '#0f172a';
+            c.fillRect(bx, groundY - bh, bw - 6, bh);
+            c.fillStyle = '#facc1544';
+            for (let wy = groundY - bh + 14; wy < groundY - 16; wy += 22) {
+                c.fillRect(bx + 10, wy, 8, 10);
+                c.fillRect(bx + 26, wy, 8, 10);
+            }
+        }
+    } else if (id === 'forest') {
+        const g = c.createLinearGradient(0, 0, 0, groundY);
+        g.addColorStop(0, '#052e16');
+        g.addColorStop(1, '#14532d');
+        c.fillStyle = g;
+        c.fillRect(0, 0, width, groundY);
+        for (let i = 0; i < 14; i++) {
+            const tx = (i / 13) * width;
+            c.fillStyle = '#064e3b';
+            c.beginPath();
+            c.moveTo(tx, groundY - 190);
+            c.lineTo(tx - 45, groundY);
+            c.lineTo(tx + 45, groundY);
+            c.closePath();
+            c.fill();
+        }
+    } else if (id === 'nature') {
+        const g = c.createLinearGradient(0, 0, 0, groundY);
+        g.addColorStop(0, '#0284c7');
+        g.addColorStop(1, '#bae6fd');
+        c.fillStyle = g;
+        c.fillRect(0, 0, width, groundY);
+        c.fillStyle = '#22c55e';
+        c.beginPath();
+        c.arc(width * 0.25, groundY + 40, 220, Math.PI, 0);
+        c.arc(width * 0.75, groundY + 30, 260, Math.PI, 0);
+        c.fill();
+    } else if (id === 'desert') {
+        const g = c.createLinearGradient(0, 0, 0, groundY);
+        g.addColorStop(0, '#ea580c');
+        g.addColorStop(1, '#fde047');
+        c.fillStyle = g;
+        c.fillRect(0, 0, width, groundY);
+        c.fillStyle = '#fef08a';
+        c.beginPath();
+        c.arc(width * 0.8, height * 0.2, 42, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#d97706';
+        c.beginPath();
+        c.moveTo(width * 0.3, groundY - 150);
+        c.lineTo(width * 0.15, groundY);
+        c.lineTo(width * 0.45, groundY);
+        c.closePath();
+        c.fill();
+    } else if (id === 'arctic') {
+        const g = c.createLinearGradient(0, 0, 0, groundY);
+        g.addColorStop(0, '#0f172a');
+        g.addColorStop(0.5, '#0e7490');
+        g.addColorStop(1, '#cffafe');
+        c.fillStyle = g;
+        c.fillRect(0, 0, width, groundY);
+        c.fillStyle = '#ffffffcc';
+        for (const d of arenaDrops) {
+            d.y += d.spd * 0.45 * dt;
+            if (d.y > groundY) d.y = 0;
+            c.beginPath();
+            c.arc((d.x / 1920) * width, d.y, d.sz, 0, Math.PI * 2);
+            c.fill();
+        }
+    } else if (id === 'rainforest') {
+        const g = c.createLinearGradient(0, 0, 0, groundY);
+        g.addColorStop(0, '#064e3b');
+        g.addColorStop(1, '#047857');
+        c.fillStyle = g;
+        c.fillRect(0, 0, width, groundY);
+        c.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+        c.lineWidth = 1.5;
+        for (const d of arenaDrops) {
+            d.y += d.spd * 1.8 * dt;
+            if (d.y > groundY) d.y = 0;
+            const rx = (d.x / 1920) * width;
+            c.beginPath();
+            c.moveTo(rx, d.y);
+            c.lineTo(rx - 4, d.y + 14);
+            c.stroke();
+        }
+    } else if (id === 'palace') {
+        const g = c.createLinearGradient(0, 0, 0, groundY);
+        g.addColorStop(0, '#450a0a');
+        g.addColorStop(1, '#7f1d1d');
+        c.fillStyle = g;
+        c.fillRect(0, 0, width, groundY);
+        for (let i = 1; i <= 5; i++) {
+            const px = (i / 6) * width;
+            c.fillStyle = '#fef3c733';
+            c.fillRect(px - 18, 0, 36, groundY);
+        }
+    } else if (id === 'garden') {
+        const g = c.createLinearGradient(0, 0, 0, groundY);
+        g.addColorStop(0, '#f472b6');
+        g.addColorStop(1, '#fce7f3');
+        c.fillStyle = g;
+        c.fillRect(0, 0, width, groundY);
+        c.fillStyle = '#ec4899';
+        for (const d of arenaDrops) {
+            d.y += d.spd * 0.35 * dt;
+            d.x += Math.sin(d.y * 0.03) * 40 * dt;
+            if (d.y > groundY) d.y = 0;
+            c.beginPath();
+            c.arc((d.x / 1920) * width, d.y, 4, 0, Math.PI * 2);
+            c.fill();
+        }
+    } else {
+        const g = c.createLinearGradient(0, 0, 0, groundY);
+        g.addColorStop(0, '#030712');
+        g.addColorStop(0.55, '#0f172a');
+        g.addColorStop(1, '#1e1b4b');
+        c.fillStyle = g;
+        c.fillRect(0, 0, width, groundY);
+    }
+
+    const flr = c.createLinearGradient(0, groundY, 0, height);
+    flr.addColorStop(0, id === 'palace' ? '#991b1b' : (id === 'arctic' ? '#bae6fd' : '#1e293b'));
+    flr.addColorStop(1, '#020617');
+    c.fillStyle = flr;
+    c.fillRect(0, groundY, width, height - groundY);
+
+    c.strokeStyle = '#38bdf8';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(0, groundY);
+    c.lineTo(width, groundY);
+    c.stroke();
+}
+
+// -------------------- 10. PARÇACIKLAR & ANA DÖNGÜ --------------------
+function addParticles(x, y, color, count, speed) {
+    const fx = gameState.settings.fxRealism;
+    const mult = fx === 'low' ? 0.45 : (fx === 'medium' ? 0.8 : 1.25);
+    const n = Math.max(1, Math.round(count * mult));
+    for (let i = 0; i < n; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (0.3 + Math.random() * 0.7) * speed;
+        particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 35,
+            r: 2.5 + Math.random() * 3.8,
+            color,
+            life: 0.35 + Math.random() * 0.35,
+            maxLife: 0.7
+        });
+    }
+}
+
+function addTextEffect(x, y, text, color) {
+    effects.push({
+        type: 'text', x, y, vy: -52, text, color,
+        timer: 0.9, maxTimer: 0.9
+    });
+}
+
+let lastTs = 0;
+let showcaseChar = null;
+
+function initShowcase() {
+    showcaseChar = new Stickman(true, gameState.equippedElement, 1000, 1.35, null);
+    showcaseChar.x = width * 0.48;
+    showcaseChar.y = groundY;
+}
+
+function mainLoop(ts) {
+    const rawDt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+    lastTs = ts;
+
+    if (hitstopTimer > 0) {
+        hitstopTimer -= rawDt;
+        requestAnimationFrame(mainLoop);
+        return;
+    }
+
+    const dt = rawDt;
+
+    ctx.save();
+    if (screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+        screenShake = Math.max(0, screenShake - dt * 45);
+    }
+
+    drawRandomArenaBackground(ctx, dt);
+
+    if (screenMode === 'menu') {
+        if (!showcaseChar || showcaseChar.elementId !== gameState.equippedElement) {
+            initShowcase();
+        }
+        showcaseChar.x = width * 0.48;
+        showcaseChar.y = groundY;
+        showcaseChar.idleTime += dt;
+        showcaseChar.draw(ctx);
+    } else if (screenMode === 'battle' && player && enemy) {
+        if (!finisherCinema.active) {
+            player.update(dt, enemy);
+            enemy.update(dt, player);
+        }
+
+        // Klon / Dron Güncellemesi
+        for (let i = clones.length - 1; i >= 0; i--) {
+            const cl = clones[i];
+            cl.timer -= dt;
+            cl.atkCd -= dt;
+            const dir = Math.sign(cl.target.x - cl.x) || 1;
+            cl.x += dir * 240 * dt;
+
+            ctx.save();
+            ctx.globalAlpha = 0.75;
+            ctx.strokeStyle = cl.color;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(cl.x, cl.y - 75, 10, 0, Math.PI * 2);
+            ctx.moveTo(cl.x, cl.y - 65);
+            ctx.lineTo(cl.x, cl.y - 30);
+            ctx.lineTo(cl.x - 12, cl.y);
+            ctx.moveTo(cl.x, cl.y - 30);
+            ctx.lineTo(cl.x + 12, cl.y);
+            ctx.moveTo(cl.x, cl.y - 55);
+            ctx.lineTo(cl.x + dir * 25, cl.y - 55);
+            ctx.stroke();
+            ctx.restore();
+
+            if (Math.abs(cl.target.x - cl.x) < 55 && cl.atkCd <= 0) {
+                cl.atkCd = 0.75;
+                cl.target.hurt(45, false, cl.color, '👥 -45');
+            }
+            if (cl.timer <= 0 || battleOver) clones.splice(i, 1);
+        }
+
+        // Kaos 1. Güç: 10 saniyelik dev lazer güncellemesi
+        for (let i = chaosBeams.length - 1; i >= 0; i--) {
+            const b = chaosBeams[i];
+            b.timer -= dt;
+            b.tick += dt;
+            const bx = b.owner.x + b.owner.facing * 32;
+            const by = b.owner.y - 56 * b.owner.scale;
+            ctx.save();
+            ctx.fillStyle = '#f43f5eaa';
+            ctx.fillRect(b.owner.facing > 0 ? bx : 0, by - 22, b.owner.facing > 0 ? width - bx : bx, 44);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(b.owner.facing > 0 ? bx : 0, by - 7, b.owner.facing > 0 ? width - bx : bx, 14);
+            ctx.restore();
+
+            if (b.tick >= 1.0) {
+                b.tick -= 1.0;
+                const inDir = (b.target.x - b.owner.x) * b.owner.facing >= 0;
+                if (inDir) {
+                    b.target.hurt(b.dmgPerSec, false, '#f43f5e', '🔴 -28');
+                }
+            }
+            if (b.timer <= 0 || battleOver) chaosBeams.splice(i, 1);
+        }
+
+        // Yerden Büyüyen Dikenler
+        for (let i = groundSpikes.length - 1; i >= 0; i--) {
+            const sp = groundSpikes[i];
+            if (sp.delay > 0) {
+                sp.delay -= dt;
+                continue;
+            }
+            sp.timer -= dt;
+            sp.curH = Math.min(sp.maxH, sp.curH + 340 * dt);
+
+            ctx.save();
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(sp.x - 16, groundY);
+            ctx.lineTo(sp.x, groundY - sp.curH);
+            ctx.lineTo(sp.x + 16, groundY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            if (!sp.hit && Math.abs(sp.target.x - sp.x) < 28 && sp.target.y >= groundY - sp.curH) {
+                sp.hit = true;
+                sp.target.hurt(sp.dmg, false, '#94a3b8', `🌵 -${sp.dmg}`);
+            }
+            if (sp.timer <= 0) groundSpikes.splice(i, 1);
+        }
+
+        // Mermiler
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+            const p = projectiles[i];
+            p.x += p.vx * dt;
+            p.y += (p.vy || 0) * dt;
+            p.life -= dt;
+            if (Math.random() < 0.65) addParticles(p.x, p.y, p.color, 1, 45);
+
+            const t = p.target;
+            if (Math.abs(p.x - t.x) < (p.rad + 26 * t.scale) && Math.abs(p.y - (t.y - 48 * t.scale)) < (p.rad + 48 * t.scale)) {
+                if (t.shieldTimer > 0 && t.shieldMode === 'reflect') {
+                    p.vx = -p.vx;
+                    p.vy = -(p.vy || 0);
+                    p.target = p.owner;
+                    p.owner = t;
+                    p.x += Math.sign(p.vx) * 35;
+                    addTextEffect(t.x, t.y - 105 * t.scale, '🪞 SEKTİ!', '#d8b4fe');
+                    continue;
+                }
+                if (t.shieldTimer > 0 && t.shieldMode === 'chaos_portal') {
+                    const attacker = p.owner;
+                    addTextEffect(t.x, t.y - 105 * t.scale, '🌀 PORTALDAN GEÇTİ!', '#f43f5e');
+                    attacker.hurt(280, false, '#f43f5e', '🌀 -280');
+                    projectiles.splice(i, 1);
+                    continue;
+                }
+
+                applyHit(p.owner, t, p.dmg, p, Math.sign(p.vx));
+                if (p.isGalaxy) {
+                    screenShake = 22;
+                    addParticles(p.x, p.y, '#818cf8', 42, 260);
+                    addTextEffect(p.x, p.y - 60, '🌌 GALAKSİ PATLAMASI!', '#818cf8');
+                } else {
+                    addParticles(p.x, p.y, p.color, 14, 175);
+                }
+                projectiles.splice(i, 1);
+                continue;
+            }
+            if (p.life <= 0 || p.x < -70 || p.x > width + 70 || p.y > groundY + 15) {
+                projectiles.splice(i, 1);
+            }
+        }
+
+        player.draw(ctx);
+        enemy.draw(ctx);
+
+        for (const p of projectiles) {
+            ctx.save();
+            ctx.fillStyle = p.color;
+            if (gameState.settings.graphics === 'high') {
+                ctx.shadowColor = p.glow;
+                ctx.shadowBlur = 16;
+            }
+            if (p.isWave) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.rad, Math.PI, 0);
+                ctx.fill();
+            } else {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.rad, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.rad * 0.42, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        for (let i = effects.length - 1; i >= 0; i--) {
+            const ef = effects[i];
+            ef.timer -= dt;
+            if (ef.timer <= 0) {
+                effects.splice(i, 1);
+                continue;
+            }
+            const a = ef.timer / ef.maxTimer;
+            ctx.save();
+            ctx.globalAlpha = a;
+            if (ef.type === 'strike') {
+                ctx.strokeStyle = ef.color;
+                ctx.lineWidth = 13 * a;
+                ctx.beginPath();
+                ctx.moveTo(ef.x + (Math.random() - 0.5) * 18, 0);
+                ctx.lineTo(ef.x + (Math.random() - 0.5) * 28, groundY * 0.5);
+                ctx.lineTo(ef.x, groundY);
+                ctx.stroke();
+            } else if (ef.type === 'dark_portal_laser') {
+                ctx.fillStyle = '#0f172a';
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.ellipse(ef.x, 70, 58, 16, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(ef.x - 36 * a, 70, 72 * a, groundY - 70);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(ef.x - 10 * a, 70, 20 * a, groundY - 70);
+            } else if (ef.type === 'chaos_spike') {
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.moveTo(ef.x, ef.y - 14);
+                ctx.lineTo(ef.x + ef.dir * 95, ef.y);
+                ctx.lineTo(ef.x, ef.y + 14);
+                ctx.closePath();
+                ctx.fill();
+            } else if (ef.type === 'laser') {
+                ctx.fillStyle = ef.color;
+                ctx.fillRect(ef.dir > 0 ? ef.x : ef.x - ef.rng, ef.y - 15 * a, ef.rng, 30 * a);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(ef.dir > 0 ? ef.x : ef.x - ef.rng, ef.y - 5 * a, ef.rng, 10 * a);
+            } else if (ef.type === 'cone') {
+                ctx.fillStyle = ef.color + '88';
+                ctx.beginPath();
+                ctx.moveTo(ef.x, ef.y);
+                ctx.lineTo(ef.x + ef.dir * ef.rng, ef.y - 55);
+                ctx.lineTo(ef.x + ef.dir * ef.rng, ef.y + 55);
+                ctx.closePath();
+                ctx.fill();
+            } else if (ef.type === 'text') {
+                ef.y += ef.vy * dt;
+                ctx.font = '800 14px Orbitron, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#000';
+                ctx.fillText(ef.text, ef.x + 1.5, ef.y + 1.5);
+                ctx.fillStyle = ef.color;
+                ctx.fillText(ef.text, ef.x, ef.y);
+            }
+            ctx.restore();
+        }
+
+        if (finisherCinema.active) {
+            updateAndDrawFinisher(ctx, dt);
+        }
+
+        syncBattleHUD();
+
+        if (!battleOver && !finisherCinema.active) {
+            if (enemy.hp <= 0) finishBattle(true);
+            else if (player.hp <= 0) finishBattle(false);
+        }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    ctx.restore();
+    requestAnimationFrame(mainLoop);
+}
+
+// -------------------- 11. SAVAŞ YÖNETİMİ --------------------
+function startStageBattle(stageNum) {
+    SoundFX.ensure();
+    gameState.currentStage = stageNum;
+    writeSave();
+
+    // Rastgele arka plan seçimi (9 arka plandan biri)
+    currentArena = ARENAS[Math.floor(Math.random() * ARENAS.length)];
+
+    closeModal('campaign-modal');
+    document.getElementById('main-menu').classList.add('hidden');
+    const hud = document.getElementById('battle-hud');
+    hud.classList.remove('hidden');
+    hud.classList.add('flex');
+
+    particles = [];
+    projectiles = [];
+    effects = [];
+    groundSpikes = [];
+    chaosBeams = [];
+    clones = [];
+    battleOver = false;
+    finisherCinema.active = false;
+
+    const meta = getStageMeta(stageNum);
+    player = new Stickman(true, gameState.equippedElement, 1000, 1.0, null);
+
+    const maxIdx = Math.min(ELEMENTS.length - 1, Math.floor((stageNum - 1) / 3) + 3);
+    const enemyEl = stageNum === 1 ? ELEMENTS[0] : ELEMENTS[Math.floor(Math.random() * (maxIdx + 1))];
+    enemy = new Stickman(false, enemyEl.id, meta.hp, meta.scale, meta);
+
+    document.getElementById('battle-stage-info').textContent = `AŞAMA ${stageNum} • ${meta.label} (+${meta.reward} PARA)`;
+    document.getElementById('battle-arena-info').textContent = `${currentArena.icon} ${currentArena.name}`;
+    document.getElementById('enemy-name-text').textContent = `${enemyEl.icon} ${meta.title}`;
+
+    const pEl = ELEMENTS.find(e => e.id === gameState.equippedElement) || ELEMENTS[0];
+    document.getElementById('player-hud-label').textContent = `${pEl.icon} ${pEl.name}:`;
+
+    for (let i = 0; i < 3; i++) {
+        document.getElementById(`skill-icon-${i + 1}`).textContent = pEl.skills[i].icon;
+        document.getElementById(`skill-name-${i + 1}`).textContent = pEl.skills[i].name;
+    }
+
+    applyTouchButtonScale();
+    screenMode = 'battle';
+    syncBattleHUD();
+}
+
+function syncBattleHUD() {
+    if (!player || !enemy) return;
+    document.getElementById('player-hp-text').textContent = `${Math.ceil(player.hp)} / 1000`;
+    document.getElementById('player-hp-bar').style.width = `${(player.hp / player.maxHp) * 100}%`;
+
+    document.getElementById('enemy-hp-text').textContent = `${Math.ceil(enemy.hp)} / ${enemy.maxHp}`;
+    document.getElementById('enemy-hp-bar').style.width = `${(enemy.hp / enemy.maxHp) * 100}%`;
+
+    document.getElementById('player-status-badges').innerHTML = buildStatusBadges(player);
+    document.getElementById('enemy-status-badges').innerHTML = buildStatusBadges(enemy);
+
+    const finBtn = document.getElementById('btn-finisher');
+    if (enemy.hp > 0 && enemy.hp <= 100 && !battleOver && !finisherCinema.active) {
+        finBtn.classList.remove('hidden');
+    } else {
+        finBtn.classList.add('hidden');
+    }
+
+    for (let i = 0; i < 3; i++) {
+        const ov = document.getElementById(`cd-overlay-${i + 1}`);
+        if (player.cooldowns[i] > 0) {
+            ov.classList.remove('hidden');
+            ov.textContent = player.cooldowns[i].toFixed(1);
+        } else {
+            ov.classList.add('hidden');
+        }
+    }
+}
+
+function buildStatusBadges(ch) {
+    let s = '';
+    if (ch.burnTimer > 0) s += `<span class="px-1 rounded bg-orange-600/85 text-white">🔥${Math.ceil(ch.burnTimer)}s</span>`;
+    if (ch.freezeTimer > 0) s += `<span class="px-1 rounded bg-cyan-600/85 text-white">❄️${ch.freezeTimer.toFixed(1)}s</span>`;
+    if (ch.shockTimer > 0) s += `<span class="px-1 rounded bg-yellow-500/85 text-slate-950">⚡</span>`;
+    if (ch.shieldTimer > 0) s += `<span class="px-1 rounded bg-sky-600/85 text-white">🛡️${ch.shieldTimer.toFixed(1)}s</span>`;
+    if (ch.golemTimer > 0) s += `<span class="px-1 rounded bg-amber-600/85 text-white">🗿${ch.golemTimer.toFixed(1)}s</span>`;
+    if (ch.isOni) s += `<span class="px-1 rounded bg-red-600/85 text-white">👹ONİ</span>`;
+    if (ch.spinjitzuTimer > 0) s += `<span class="px-1 rounded bg-yellow-400/90 text-slate-950">🌪️${Math.ceil(ch.spinjitzuTimer)}s</span>`;
+    return s;
+}
+
+function triggerPlayerSkill(idx) {
+    SoundFX.ensure();
+    if (screenMode === 'battle' && player && enemy && !battleOver) {
+        castElementSkill(player, idx, enemy);
+    }
+}
+
+function retreatBattle() {
+    const lost = Math.min(gameState.coins, 50);
+    gameState.coins = Math.max(0, gameState.coins - 50);
+    writeSave();
+    showToast(`Savaştan çıktın! -${lost} Para kaybettin.`, 'rose');
+    leaveBattleToMenu();
+}
+
+function finishBattle(won) {
+    battleOver = true;
+    input.left = false;
+    input.right = false;
+    input.jump = false;
+
+    const meta = getStageMeta(gameState.currentStage);
+    const emoji = document.getElementById('result-emoji');
+    const title = document.getElementById('result-title');
+    const desc = document.getElementById('result-desc');
+    const reward = document.getElementById('result-reward');
+    const nextBtn = document.getElementById('result-next-btn');
+
+    if (won) {
+        gameState.coins += meta.reward;
+        if (gameState.currentStage === gameState.unlockedStage && gameState.unlockedStage < 1000) {
+            gameState.unlockedStage++;
+        }
+        emoji.textContent = '🏆';
+        title.textContent = 'ZAFER!';
+        title.className = 'font-display text-xl font-black text-emerald-400 mb-1';
+        desc.textContent = `Aşama ${gameState.currentStage} (${meta.label}) tamamlandı!`;
+        reward.textContent = `+${meta.reward} PARA KAZANDIN`;
+        reward.className = 'font-display font-extrabold text-base text-amber-400';
+        nextBtn.classList.remove('hidden');
+    } else {
+        const lost = Math.min(gameState.coins, 25);
+        gameState.coins = Math.max(0, gameState.coins - 25);
+        emoji.textContent = '💀';
+        title.textContent = 'YENİLDİN!';
+        title.className = 'font-display text-xl font-black text-rose-500 mb-1';
+        desc.textContent = 'Yenildin! Yeni elementler alarak tekrar dene.';
+        reward.textContent = `-${lost} PARA KAYBETTİN`;
+        reward.className = 'font-display font-extrabold text-base text-rose-400';
+        nextBtn.classList.add('hidden');
+    }
+
+    writeSave();
+    document.getElementById('result-modal').classList.remove('hidden');
+}
+
+function leaveBattleToMenu() {
+    screenMode = 'menu';
+    currentArena = ARENAS[0];
+    document.getElementById('battle-hud').classList.add('hidden');
+    document.getElementById('battle-hud').classList.remove('flex');
+    document.getElementById('main-menu').classList.remove('hidden');
+    refreshMenu();
+}
+
+function closeResultAndMenu() {
+    closeModal('result-modal');
+    leaveBattleToMenu();
+}
+
+function nextStageBattle() {
+    closeModal('result-modal');
+    startStageBattle(Math.min(1000, gameState.currentStage + 1));
+}
+
+// -------------------- 12. MENÜ, 1000 AŞAMALI HARİTA, 258 ELEMENT DÜKKANI & AYARLAR --------------------
+let shopCategory = 'all';
+
+function refreshMenu() {
+    document.getElementById('menu-stage-indicator').textContent = `${gameState.unlockedStage} / 1000`;
+    document.getElementById('menu-coins-display').textContent = `PARA: ${gameState.coins}`;
+
+    const eq = ELEMENTS.find(e => e.id === gameState.equippedElement) || ELEMENTS[0];
+    document.getElementById('menu-equipped-icon').textContent = eq.icon;
+    document.getElementById('menu-equipped-icon').style.borderColor = eq.color;
+    document.getElementById('menu-equipped-name').textContent = eq.name;
+    document.getElementById('menu-equipped-name').style.color = eq.color;
+    document.getElementById('menu-equipped-passive').textContent = eq.desc;
+}
+
+function populateChapterOptions() {
+    const sel = document.getElementById('chapter-select');
+    sel.innerHTML = '';
+    for (let i = 0; i < 20; i++) {
+        const s = i * 50 + 1;
+        const e = s + 49;
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = `Aşama ${s} - ${e}`;
+        sel.appendChild(opt);
+    }
+}
+
+function openCampaignModal() {
+    SoundFX.ensure();
+    populateChapterOptions();
+    const chap = Math.min(19, Math.floor((gameState.unlockedStage - 1) / 50));
+    document.getElementById('chapter-select').value = String(chap);
+    renderCampaignMap();
+    openModal('campaign-modal');
+}
+
+function toggleUnlockAllStages() {
+    gameState.unlockAll = !gameState.unlockAll;
+    writeSave();
+    renderCampaignMap();
+}
+
+function renderCampaignMap() {
+    const uBtn = document.getElementById('unlock-all-btn');
+    uBtn.textContent = gameState.unlockAll ? '🔒 Normal Sıra' : '🔓 Tümünü Aç';
+
+    const chap = parseInt(document.getElementById('chapter-select').value || '0', 10);
+    const start = chap * 50 + 1;
+    const end = start + 49;
+
+    const grid = document.getElementById('stages-grid');
+    grid.innerHTML = '';
+
+    for (let i = start; i <= end; i++) {
+        const unlocked = gameState.unlockAll || i <= gameState.unlockedStage;
+        const meta = getStageMeta(i);
+        const btn = document.createElement('button');
+
+        let cls = 'bg-slate-800/50 border-slate-700/60 text-slate-500 cursor-not-allowed';
+        if (unlocked) {
+            if (meta.diff === 'boss') cls = 'bg-gradient-to-br from-rose-900 to-red-950 border-rose-500 text-rose-100';
+            else if (meta.diff === 'boss_hand') cls = 'bg-gradient-to-br from-purple-900 to-indigo-950 border-purple-400 text-purple-100';
+            else if (meta.diff === 'hard') cls = 'bg-amber-950/70 hover:bg-amber-900/70 border-amber-500/60 text-amber-100';
+            else if (meta.diff === 'normal') cls = 'bg-sky-950/70 hover:bg-sky-900/70 border-sky-500/60 text-sky-100';
+            else cls = 'bg-emerald-950/60 hover:bg-emerald-900/60 border-emerald-500/50 text-emerald-100';
+        }
+
+        btn.className = `game-btn p-2 rounded-xl border flex flex-col items-center justify-center text-center ${cls}`;
+        btn.innerHTML = `
+            <span class="font-display font-black text-xs sm:text-sm">${i}</span>
+            <span class="text-[8px] font-bold leading-tight mt-0.5">${unlocked ? meta.label : 'KİLİTLİ'}</span>
+            <span class="text-[8px] text-amber-300 font-bold">+${meta.reward}</span>
+        `;
+        if (unlocked) {
+            btn.onclick = () => startStageBattle(i);
+        }
+        grid.appendChild(btn);
+    }
+}
+
+function openShopModal() {
+    SoundFX.ensure();
+    document.getElementById('shop-search').value = '';
+    setShopCategory('all');
+    openModal('shop-modal');
+}
+
+function setShopCategory(cat) {
+    shopCategory = cat;
+    ['all', 'cheap', 'medium', 'expensive'].forEach(c => {
+        const el = document.getElementById(`cat-${c}`);
+        el.className = `px-3 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap ${
+            shopCategory === c
+                ? 'bg-amber-500 border-amber-300 text-slate-950'
+                : 'bg-slate-800 border-slate-700 text-slate-300'
+        }`;
+    });
+    renderShop();
+}
+
+function renderShop() {
+    document.getElementById('shop-coins-badge').textContent = `🪙 ${gameState.coins} PARA`;
+    const q = (document.getElementById('shop-search').value || '').trim().toLowerCase();
+    const grid = document.getElementById('shop-grid');
+    grid.innerHTML = '';
+
+    const list = ELEMENTS.filter(el => {
+        if (shopCategory === 'cheap' && (el.price < 0 || el.price > 500)) return false;
+        if (shopCategory === 'medium' && (el.price < 501 || el.price > 1500)) return false;
+        if (shopCategory === 'expensive' && (el.price < 1501 || el.price > 5000)) return false;
+        if (q) {
+            const hay = `${el.name} ${el.desc} ${el.skills.map(s => s.name).join(' ')}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+
+    list.forEach(el => {
+        const owned = gameState.ownedElements.includes(el.id);
+        const equipped = gameState.equippedElement === el.id;
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-3 bg-slate-950/90 border ${equipped ? 'border-emerald-400' : 'border-slate-800'} flex flex-col justify-between gap-2`;
+
+        const skillList = el.skills.map((s, idx) => `
+            <div class="flex justify-between items-center text-[10px] bg-slate-900 px-2 py-1 rounded-lg border border-slate-800/80">
+                <span class="font-semibold text-slate-200">${idx + 1}. ${s.icon} ${s.name}</span>
+                <span class="font-display text-slate-400">${s.dmg > 0 ? s.dmg + ' Hasar' : 'Özel'}</span>
+            </div>
+        `).join('');
+
+        let btnHtml = '';
+        if (equipped) {
+            btnHtml = `<button disabled class="w-full py-2 rounded-xl bg-emerald-600/25 border border-emerald-500 text-emerald-300 font-extrabold text-[11px]">✓ KUŞANILDI</button>`;
+        } else if (owned) {
+            btnHtml = `<button onclick="equipEl('${el.id}')" class="game-btn w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-[11px]">KUŞAN</button>`;
+        } else {
+            const ok = gameState.coins >= el.price;
+            btnHtml = `<button onclick="buyEl('${el.id}')" class="game-btn w-full py-2 rounded-xl ${ok ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950' : 'bg-slate-800 text-slate-400'} font-black text-[11px]">🪙 ${el.price} PARA - SATIN AL</button>`;
+        }
+
+        card.innerHTML = `
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">${el.icon}</span>
+                        <h3 class="font-display font-black text-xs sm:text-sm" style="color:${el.color}">${el.name}</h3>
+                    </div>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${el.price === 0 ? 'Ücretsiz' : el.price + ' Para'}</span>
+                </div>
+                <p class="text-[10px] text-slate-400 mb-2 leading-snug">${el.desc}</p>
+                <div class="space-y-1">${skillList}</div>
+            </div>
+            <div>${btnHtml}</div>
+        `;
+        grid.appendChild(card);
+    });
+}
+
+function buyEl(id) {
+    const el = ELEMENTS.find(e => e.id === id);
+    if (!el || gameState.ownedElements.includes(id)) return;
+    if (gameState.coins < el.price) {
+        showToast('Yeterli paran yok! Seferde savaşarak para kazan.', 'rose');
+        return;
+    }
+    gameState.coins -= el.price;
+    gameState.ownedElements.push(id);
+    gameState.equippedElement = id;
+    writeSave();
+    renderShop();
+    refreshMenu();
+    showToast(`${el.icon} ${el.name} satın alındı!`, 'emerald');
+}
+
+function equipEl(id) {
+    if (!gameState.ownedElements.includes(id)) return;
+    gameState.equippedElement = id;
+    writeSave();
+    renderShop();
+    refreshMenu();
+    showToast('Element kuşanıldı!', 'sky');
+}
+
+function applyTouchButtonScale() {
+    const sc = (gameState.settings.btnScale || 100) / 100;
+    const moveBtns = document.querySelectorAll('.ctrl-move');
+    const skillBtns = document.querySelectorAll('.ctrl-skill');
+    const jumpBtn = document.getElementById('btn-jump');
+
+    moveBtns.forEach(b => {
+        b.style.width = `${Math.round(60 * sc)}px`;
+        b.style.height = `${Math.round(60 * sc)}px`;
+    });
+    skillBtns.forEach(b => {
+        b.style.width = `${Math.round(66 * sc)}px`;
+        b.style.height = `${Math.round(66 * sc)}px`;
+    });
+    if (jumpBtn) {
+        jumpBtn.style.height = `${Math.round(58 * sc)}px`;
+        jumpBtn.style.minWidth = `${Math.round(58 * sc)}px`;
+    }
+}
+
+function openSettingsModal() {
+    SoundFX.ensure();
+    syncSettingsUI();
+    openModal('settings-modal');
+}
+
+function syncSettingsUI() {
+    document.getElementById('setting-volume').value = gameState.settings.volume;
+    document.getElementById('setting-vol-val').textContent = `${gameState.settings.volume}%`;
+    document.getElementById('mute-toggle-btn').textContent = gameState.settings.muted ? 'Sessiz: Açık' : 'Sessiz: Kapalı';
+
+    const btnSc = gameState.settings.btnScale || 100;
+    document.getElementById('setting-btn-scale').value = btnSc;
+    document.getElementById('setting-btn-scale-val').textContent = `${btnSc}%`;
+
+    const groups = {
+        graphics: ['low', 'medium', 'high'],
+        realism: ['low', 'medium', 'high'],
+        mechanics: ['classic', 'turbo', 'assist'],
+        fxRealism: ['low', 'medium', 'high'],
+        physics: ['moon', 'normal', 'heavy']
+    };
+
+    Object.entries(groups).forEach(([k, vals]) => {
+        vals.forEach(v => {
+            const el = document.getElementById(`set-${k}-${v}`);
+            if (el) {
+                el.className = `py-1.5 rounded-xl border font-bold ${
+                    gameState.settings[k] === v
+                        ? 'bg-sky-600 border-sky-400 text-white'
+                        : 'bg-slate-800 border-slate-700 text-slate-400'
+                }`;
+            }
+        });
+    });
+}
+
+function updateVolumeSetting() {
+    gameState.settings.volume = parseInt(document.getElementById('setting-volume').value, 10);
+    document.getElementById('setting-vol-val').textContent = `${gameState.settings.volume}%`;
+    writeSave();
+}
+
+function updateBtnScaleSetting() {
+    gameState.settings.btnScale = parseInt(document.getElementById('setting-btn-scale').value, 10);
+    document.getElementById('setting-btn-scale-val').textContent = `${gameState.settings.btnScale}%`;
+    writeSave();
+    applyTouchButtonScale();
+}
+
+function toggleMute() {
+    gameState.settings.muted = !gameState.settings.muted;
+    writeSave();
+    syncSettingsUI();
+}
+
+function setSetting(key, val) {
+    gameState.settings[key] = val;
+    writeSave();
+    syncSettingsUI();
+}
+
+function resetAllSaveData() {
+    gameState = JSON.parse(JSON.stringify(DEFAULT_SAVE));
+    writeSave();
+    syncSettingsUI();
+    applyTouchButtonScale();
+    refreshMenu();
+    closeModal('settings-modal');
+    showToast('Tüm veriler sıfırlandı.', 'amber');
+}
+
+function openExitConfirmModal() {
+    writeSave();
+    openModal('exit-modal');
+}
+
+function confirmExitGame() {
+    writeSave();
+    closeModal('exit-modal');
+    showToast('✅ İlerlemen kaydedildi! Güvenle sekmeden çıkabilirsin.', 'emerald');
+    try { window.close(); } catch (e) {}
+}
+
+function openModal(id) {
+    document.getElementById(id).classList.remove('hidden');
+}
+
+function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+}
+
+function showToast(msg, color = 'sky') {
+    const box = document.getElementById('toast-container');
+    const el = document.createElement('div');
+    const styles = {
+        sky: 'bg-slate-900/95 border-sky-400 text-sky-100',
+        rose: 'bg-rose-950/95 border-rose-500 text-rose-100',
+        emerald: 'bg-emerald-950/95 border-emerald-400 text-emerald-100',
+        amber: 'bg-amber-950/95 border-amber-400 text-amber-100'
+    };
+    el.className = `px-4 py-2 rounded-xl border text-xs font-bold shadow-xl backdrop-blur-md transition-opacity duration-300 ${styles[color] || styles.sky}`;
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+    }, 2200);
+}
+
+// -------------------- 13. DOKUNMATİK & KLAVYE GİRDİLERİ --------------------
+function bindTouchHold(btnId, key) {
+    const b = document.getElementById(btnId);
+    const down = (e) => {
+        e.preventDefault();
+        SoundFX.ensure();
+        input[key] = true;
+        b.classList.add('pressed');
+    };
+    const up = (e) => {
+        e.preventDefault();
+        input[key] = false;
+        b.classList.remove('pressed');
+    };
+    b.addEventListener('touchstart', down, { passive: false });
+    b.addEventListener('touchend', up, { passive: false });
+    b.addEventListener('touchcancel', up, { passive: false });
+    b.addEventListener('mousedown', down);
+    b.addEventListener('mouseup', up);
+    b.addEventListener('mouseleave', up);
+}
+
+bindTouchHold('btn-left', 'left');
+bindTouchHold('btn-right', 'right');
+bindTouchHold('btn-jump', 'jump');
+
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = true;
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') input.jump = true;
+    if (e.key === '1') triggerPlayerSkill(0);
+    if (e.key === '2') triggerPlayerSkill(1);
+    if (e.key === '3') triggerPlayerSkill(2);
+    if (e.key === 'f' || e.key === 'F') triggerFinisher(true);
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = false;
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') input.jump = false;
+});
+
+// -------------------- 14. BAŞLATMA --------------------
+window.onload = function() {
+    loadSave();
+    syncSettingsUI();
+    applyTouchButtonScale();
+    refreshMenu();
+    initShowcase();
+    requestAnimationFrame(mainLoop);
+};
+</script>
+</body>
+</html>
+```
